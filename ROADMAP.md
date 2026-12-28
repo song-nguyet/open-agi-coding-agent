@@ -7,9 +7,9 @@ A generalist software agent that can solve unfamiliar engineering tasks through 
 ## Milestones
 
 - [x] **M0 — Project foundation:** public documentation, governance, safety baseline, CI.
-- [ ] **M1 — Agent runtime:** bounded loop, model adapter, tool registry, tracing.
-- [ ] **M2 — Coding Agent v0.1:** repository analysis, patching, tests, retry, verifier.
-- [ ] **M3 — Evaluation and safety:** benchmark suite, replay, red-team, cost tracking.
+- [x] **M1 — Agent runtime foundation:** bounded loop, deterministic provider, budgets, cancellation, registry, tracing.
+- [x] **M2 — Coding Agent safety MVP:** workspace file controls, allowlisted command verifier, atomic writes, CLI run mode.
+- [x] **M3 — Evaluation and safety foundation:** offline benchmark tasks, replay runner, red-team regression tests, secret redaction.
 - [ ] **M4 — Memory and skills:** repository memory, provenance, reusable workflows.
 - [ ] **M5 — Multi-agent workflows:** architect, coder, tester, reviewer with measured benefit.
 - [ ] **M6 — GitHub automation:** issue-to-draft-PR flow with human approval gates.

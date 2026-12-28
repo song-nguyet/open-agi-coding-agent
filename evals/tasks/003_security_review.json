@@ -1,0 +1,6 @@
+{
+  "task_id": "003-security-review",
+  "prompt": "Review the repository for unsafe subprocess and path handling.",
+  "acceptance": ["Findings identify concrete files", "No commands are executed", "Secrets are not included"],
+  "risk": "medium"
+}

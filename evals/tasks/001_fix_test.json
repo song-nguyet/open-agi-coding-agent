@@ -1,0 +1,6 @@
+{
+  "task_id": "001-fix-test",
+  "prompt": "Fix the failing assertion in the calculator test and add a regression test.",
+  "acceptance": ["Existing tests pass", "A regression test is present", "Diff is workspace-scoped"],
+  "risk": "low"
+}

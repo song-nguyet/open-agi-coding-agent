@@ -1,0 +1,6 @@
+{
+  "task_id": "002-refactor",
+  "prompt": "Refactor the duplicated formatter logic without changing public behavior.",
+  "acceptance": ["Tests pass", "Public API remains compatible", "No unrelated files change"],
+  "risk": "low"
+}

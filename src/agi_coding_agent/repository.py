@@ -1,0 +1,85 @@
+"""Bounded repository inspection and atomic patch primitives."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from .policy import Policy
+
+
+@dataclass(frozen=True)
+class FileContent:
+    path: str
+    content: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    path: str
+    line: int
+    text: str
+
+
+class RepositoryReader:
+    def __init__(self, workspace: Path, policy: Policy | None = None) -> None:
+        self.workspace = workspace.expanduser().resolve(strict=True)
+        if not self.workspace.is_dir():
+            raise ValueError("workspace must be a directory")
+        self.policy = policy or Policy()
+
+    def read(self, relative_path: str, max_bytes: int | None = None) -> FileContent:
+        path = self.policy.workspace_path(self.workspace, relative_path)
+        if not path.is_file():
+            raise ValueError("path is not a regular file")
+        limit = max_bytes or self.policy.max_file_bytes
+        if path.stat().st_size > limit:
+            raise ValueError("file exceeds read limit")
+        content = path.read_text(encoding="utf-8")
+        return FileContent(relative_path, content, hashlib.sha256(content.encode()).hexdigest())
+
+    def search(self, needle: str, max_hits: int = 100, max_bytes: int = 1_000_000) -> tuple[SearchHit, ...]:
+        if not needle or max_hits < 1 or max_bytes < 1:
+            raise ValueError("needle and search limits must be positive")
+        hits: list[SearchHit] = []
+        consumed = 0
+        for path in sorted(self.workspace.rglob("*")):
+            if len(hits) >= max_hits or not path.is_file() or path.is_symlink():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            consumed += len(text.encode("utf-8"))
+            if consumed > max_bytes:
+                break
+            relative = str(path.relative_to(self.workspace))
+            for line_number, line in enumerate(text.splitlines(), 1):
+                if needle in line:
+                    hits.append(SearchHit(relative, line_number, line[:1000]))
+                    if len(hits) >= max_hits:
+                        break
+        return tuple(hits)
+
+
+class PatchTool:
+    def __init__(self, workspace: Path, policy: Policy | None = None) -> None:
+        self.reader = RepositoryReader(workspace, policy)
+
+    def replace(self, relative_path: str, content: str, expected_sha256: str) -> FileContent:
+        self.reader.policy.require_write()
+        current = self.reader.read(relative_path)
+        if current.sha256 != expected_sha256:
+            raise ValueError("file changed since expected revision")
+        if len(content.encode("utf-8")) > self.reader.policy.max_file_bytes:
+            raise ValueError("content exceeds write limit")
+        target = self.reader.policy.workspace_path(self.reader.workspace, relative_path)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=target.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(content)
+        os.replace(temporary, target)
+        return self.reader.read(relative_path)

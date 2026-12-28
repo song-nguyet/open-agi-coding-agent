@@ -19,6 +19,7 @@ pip install -e '.[dev]'
 pytest
 agi-coding-agent --help
 agi-coding-agent plan "Fix the failing test in src/example.py"
+agi-coding-agent run "Review the repository safely" --json
 ```
 
 The CLI defaults to a safe, model-free dry run. No shell commands, network calls, or file writes are performed unless an explicitly approved executor is configured.

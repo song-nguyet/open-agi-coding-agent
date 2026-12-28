@@ -3,28 +3,98 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
+import selectors
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
 
 from .policy import Policy
+
+
+class ShellResult:
+    def __init__(self, returncode: int | None, output: str, timed_out: bool = False) -> None:
+        self.returncode = returncode
+        self.output = output
+        self.timed_out = timed_out
 
 
 class WorkspaceTools:
     def __init__(self, workspace: Path, policy: Policy | None = None) -> None:
         self.workspace = workspace.expanduser().resolve()
-        self.workspace.mkdir(parents=True, exist_ok=True)
+        if not self.workspace.exists() or not self.workspace.is_dir():
+            raise ValueError("workspace must be an existing directory")
         self.policy = policy or Policy()
 
     def read_file(self, relative_path: str) -> str:
         path = self.policy.workspace_path(self.workspace, relative_path)
+        if not path.is_file() or path.stat().st_size > self.policy.max_file_bytes:
+            raise ValueError("file is missing, not regular, or exceeds size limit")
         return path.read_text(encoding="utf-8")
 
     def write_file(self, relative_path: str, content: str) -> None:
         self.policy.require_write()
+        if len(content.encode("utf-8")) > self.policy.max_file_bytes:
+            raise ValueError("content exceeds size limit")
         path = self.policy.workspace_path(self.workspace, relative_path)
+        if path.exists() and path.is_symlink():
+            raise PermissionError("symlink writes are not allowed")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(content)
+        os.replace(temporary, path)
 
-    def run_shell(self, argv: list[str]) -> None:
+    def run_shell(self, argv: list[str], timeout_seconds: float = 30.0) -> ShellResult:
         self.policy.require_shell()
         if not argv or any(not part or "\x00" in part for part in argv):
             raise ValueError("argv must contain non-empty strings")
-        raise NotImplementedError("shell execution is reserved for the sandbox implementation")
+        allowed: set[str] = set()
+        for command in self.policy.allowed_commands:
+            resolved = shutil.which(command)
+            if resolved is not None:
+                allowed.add(str(Path(resolved).resolve()))
+        resolved_executable = shutil.which(argv[0])
+        if resolved_executable is None or str(Path(resolved_executable).resolve()) not in allowed:
+            raise PermissionError("command is not in the approved allowlist")
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        process = subprocess.Popen(
+            [resolved_executable, *argv[1:]],
+            cwd=self.workspace,
+            shell=False,
+            start_new_session=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        assert process.stdout is not None
+        output = bytearray()
+        selector = selectors.DefaultSelector()
+        selector.register(process.stdout, selectors.EVENT_READ)
+        deadline = time.monotonic() + timeout_seconds
+        timed_out = False
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = process.poll() is None
+                break
+            ready = selector.select(min(remaining, 0.1))
+            if ready:
+                chunk = os.read(process.stdout.fileno(), 4096)
+                if chunk:
+                    room = max(0, self.policy.max_output_bytes - len(output))
+                    output.extend(chunk[:room])
+                elif process.poll() is not None:
+                    break
+            elif process.poll() is not None:
+                break
+            if len(output) >= self.policy.max_output_bytes:
+                break
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        selector.close()
+        decoded = bytes(output).decode("utf-8", errors="replace")
+        return ShellResult(None if timed_out else process.returncode, decoded, timed_out=timed_out)

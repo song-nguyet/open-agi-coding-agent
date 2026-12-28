@@ -6,6 +6,8 @@ from .models import PlanStep
 
 
 def make_plan(prompt: str, max_steps: int = 8) -> tuple[PlanStep, ...]:
+    if max_steps < 1:
+        raise ValueError("max_steps must be >= 1")
     clean = " ".join(prompt.split())
     if not clean:
         raise ValueError("prompt must not be empty")

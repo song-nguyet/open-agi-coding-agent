@@ -1,0 +1,103 @@
+"""Bounded, cancellable orchestration runtime."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from threading import Event as ThreadEvent
+from time import monotonic
+from typing import Any
+
+from .models import Event, Task
+from .provider import DryRunProvider, ModelProvider, ProviderResponse
+
+
+class RuntimeLimitError(RuntimeError):
+    """Raised when a task exceeds a configured runtime budget."""
+
+
+@dataclass
+class AgentState:
+    """Mutable state kept inside one bounded task execution."""
+
+    task_id: str
+    step_count: int = 0
+    tokens_used: int = 0
+    context: str = ""
+    events: list[Event] = field(default_factory=list)
+    completed: bool = False
+
+
+@dataclass(frozen=True)
+class RuntimeConfig:
+    max_steps: int = 8
+    max_tokens: int = 4096
+    timeout_seconds: float = 120.0
+
+    def __post_init__(self) -> None:
+        if self.max_steps < 1 or self.max_tokens < 1 or self.timeout_seconds <= 0:
+            raise ValueError("runtime budgets must be positive")
+
+
+@dataclass(frozen=True)
+class RuntimeResult:
+    task_id: str
+    status: str
+    response: str
+    state: AgentState
+
+
+class BoundedRuntime:
+    """Execute provider turns without granting tools or external side effects."""
+
+    def __init__(self, config: RuntimeConfig | None = None) -> None:
+        self.config = config or RuntimeConfig()
+
+    def run(
+        self,
+        task: Task,
+        provider: ModelProvider | None = None,
+        cancel_event: ThreadEvent | None = None,
+    ) -> RuntimeResult:
+        provider = provider or DryRunProvider()
+        cancel_event = cancel_event or ThreadEvent()
+        state = AgentState(task_id=task.task_id)
+        started = monotonic()
+        last_response = ""
+        while not state.completed:
+            if cancel_event.is_set():
+                state.events.append(Event("task.cancelled", "Task cancelled before the next provider turn"))
+                return RuntimeResult(task.task_id, "cancelled", last_response, state)
+            if monotonic() - started >= self.config.timeout_seconds:
+                raise RuntimeLimitError("task exceeded timeout budget")
+            if state.step_count >= self.config.max_steps:
+                raise RuntimeLimitError("task exceeded step budget")
+            response: ProviderResponse = provider.complete(task, state.context)
+            if response.tokens_used < 0:
+                raise ValueError("provider returned a negative token count")
+            if state.tokens_used + response.tokens_used > self.config.max_tokens:
+                raise RuntimeLimitError("task exceeded token budget")
+            state.step_count += 1
+            state.tokens_used += response.tokens_used
+            last_response = response.text
+            state.context = (state.context + "\n" + response.text).strip()
+            state.events.append(
+                Event(
+                    "provider.completed",
+                    "Provider turn completed",
+                    metadata={"step": state.step_count, "tokens_used": response.tokens_used},
+                )
+            )
+            state.completed = response.done
+        state.events.append(Event("task.completed", "Task completed within configured budgets"))
+        return RuntimeResult(task.task_id, "completed", last_response, state)
+
+
+def result_to_dict(result: RuntimeResult) -> dict[str, Any]:
+    return {
+        "task_id": result.task_id,
+        "status": result.status,
+        "response": result.response,
+        "step_count": result.state.step_count,
+        "tokens_used": result.state.tokens_used,
+        "events": [event.to_dict() for event in result.state.events],
+    }

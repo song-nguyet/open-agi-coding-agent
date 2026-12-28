@@ -6,11 +6,20 @@ from dataclasses import dataclass
 
 from .models import AgentResult, Event, Task
 from .planner import make_plan
+from .provider import DryRunProvider, ModelProvider
+from .runtime import BoundedRuntime, RuntimeConfig
+from .tracing import EventSink
 
 
 @dataclass
 class Agent:
     max_steps: int = 8
+    max_tokens: int = 4096
+    timeout_seconds: float = 120.0
+
+    def __post_init__(self) -> None:
+        if self.max_steps < 1 or self.max_tokens < 1 or self.timeout_seconds <= 0:
+            raise ValueError("agent budgets must be positive")
 
     def plan(self, task: Task) -> AgentResult:
         steps = make_plan(task.prompt, self.max_steps)
@@ -33,3 +42,26 @@ class Agent:
             steps=steps,
             events=events,
         )
+
+    def run(
+        self,
+        task: Task,
+        provider: ModelProvider | None = None,
+        sink: EventSink | None = None,
+    ) -> AgentResult:
+        """Run a provider turn under budgets; this method still has no tools."""
+        try:
+            runtime_result = BoundedRuntime(
+                RuntimeConfig(self.max_steps, self.max_tokens, self.timeout_seconds)
+            ).run(task, provider or DryRunProvider())
+            events = tuple(runtime_result.state.events)
+            if sink is not None:
+                for event in events:
+                    sink.emit(event)
+            status = "completed" if runtime_result.status == "completed" else "failed"
+            return AgentResult(task.task_id, status, runtime_result.response, events=events)
+        except Exception as exc:
+            event = Event("task.failed", str(exc), metadata={"task_id": task.task_id})
+            if sink is not None:
+                sink.emit(event)
+            return AgentResult(task.task_id, "failed", "Task failed within runtime policy.", events=(event,))

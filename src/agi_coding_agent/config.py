@@ -22,8 +22,8 @@ class Settings:
     def from_env(cls, environ: dict[str, str] | None = None) -> "Settings":
         values = os.environ if environ is None else environ
         provider = values.get("AGI_MODEL_PROVIDER", "none").strip() or "none"
-        max_steps = _positive_int(values.get("AGI_MAX_STEPS", "8"), "AGI_MAX_STEPS")
-        timeout = _positive_int(values.get("AGI_TIMEOUT_SECONDS", "120"), "AGI_TIMEOUT_SECONDS")
+        max_steps = _bounded_int(values.get("AGI_MAX_STEPS", "8"), "AGI_MAX_STEPS", 1, 128)
+        timeout = _bounded_int(values.get("AGI_TIMEOUT_SECONDS", "120"), "AGI_TIMEOUT_SECONDS", 1, 3600)
         workspace = Path(values.get("AGI_WORKSPACE", ".")).expanduser()
         return cls(provider=provider, max_steps=max_steps, timeout_seconds=timeout, workspace=workspace)
 
@@ -36,11 +36,11 @@ class Settings:
         }
 
 
-def _positive_int(raw: str, name: str) -> int:
+def _bounded_int(raw: str, name: str, minimum: int, maximum: int) -> int:
     try:
         value = int(raw)
     except ValueError as exc:
         raise ConfigurationError(f"{name} must be an integer") from exc
-    if value < 1:
-        raise ConfigurationError(f"{name} must be >= 1")
+    if value < minimum or value > maximum:
+        raise ConfigurationError(f"{name} must be between {minimum} and {maximum}")
     return value
