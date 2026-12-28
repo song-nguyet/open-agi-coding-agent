@@ -1,0 +1,16 @@
+import json
+
+from agi_coding_agent.cli import main
+
+
+def test_cli_json_plan(capsys, workspace) -> None:
+    exit_code = main(["plan", "Fix bug", "--workspace", str(workspace), "--json"])
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "planned"
+
+
+def test_cli_rejects_empty_prompt(capsys, workspace) -> None:
+    exit_code = main(["plan", "", "--workspace", str(workspace)])
+    assert exit_code == 2
+    assert "error:" in capsys.readouterr().err

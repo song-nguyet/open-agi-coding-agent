@@ -1,0 +1,62 @@
+"""Typed, provider-neutral runtime models."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Literal
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+@dataclass(frozen=True)
+class Task:
+    """A user request with an explicit workspace boundary."""
+
+    prompt: str
+    workspace: str
+    task_id: str = "local-task"
+
+
+@dataclass(frozen=True)
+class PlanStep:
+    """An inspectable, non-executable plan step."""
+
+    step_id: str
+    title: str
+    kind: Literal["inspect", "edit", "test", "review"] = "inspect"
+
+
+@dataclass(frozen=True)
+class Event:
+    """Safe audit event; payloads must never contain secrets."""
+
+    event_type: str
+    message: str
+    timestamp: str = field(default_factory=utc_now)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    """Stable result returned by the bounded agent loop."""
+
+    task_id: str
+    status: Literal["planned", "completed", "failed"]
+    summary: str
+    steps: tuple[PlanStep, ...] = ()
+    events: tuple[Event, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "status": self.status,
+            "summary": self.summary,
+            "steps": [asdict(step) for step in self.steps],
+            "events": [event.to_dict() for event in self.events],
+        }
