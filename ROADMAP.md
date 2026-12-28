@@ -10,11 +10,11 @@ A generalist software agent that can solve unfamiliar engineering tasks through 
 - [x] **M1 — Agent runtime foundation:** bounded loop, deterministic provider, budgets, cancellation, registry, tracing.
 - [x] **M2 — Coding Agent safety MVP:** workspace file controls, allowlisted command verifier, atomic writes, CLI run mode.
 - [x] **M3 — Evaluation and safety foundation:** offline benchmark tasks, replay runner, red-team regression tests, secret redaction.
-- [ ] **M4 — Memory and skills:** repository memory, provenance, reusable workflows.
-- [ ] **M5 — Multi-agent workflows:** architect, coder, tester, reviewer with measured benefit.
-- [ ] **M6 — GitHub automation:** issue-to-draft-PR flow with human approval gates.
-- [ ] **M7 — Research platform:** routing, curated trajectories, controlled learning experiments.
-- [ ] **M8 — v1.0:** stable API, robust security review, public benchmark and governance.
+- [x] **M4 — Memory and skills foundation:** approved/provenance-aware local memory and declarative skill manifests.
+- [x] **M5 — Multi-agent harness:** bounded sequential role workflow and comparison metrics; benefit still requires benchmark evidence.
+- [x] **M6 — GitHub draft workflow foundation:** offline issue-to-draft preview and approval-bound injected transport; no push/merge/ready operation.
+- [x] **M7 — Research harness:** deterministic strategy routing and privacy-minimized experiment exports; no automatic training or policy updates.
+- [ ] **M8 — v1.0 release gate:** compatibility policy documented; stable API, security review, benchmark evidence, and release approval still required.
 
 ## First 90 days
 

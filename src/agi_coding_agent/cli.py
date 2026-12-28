@@ -9,6 +9,7 @@ import sys
 from . import __version__
 from .agent import Agent
 from .config import ConfigurationError, Settings
+from .github_draft import IssueInput, preview_from_issue
 from .models import Task
 
 
@@ -24,6 +25,13 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("prompt", help="Coding task to run")
     run.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
     run.add_argument("--json", action="store_true", help="Emit structured JSON")
+    draft = subparsers.add_parser("draft-preview", help="Preview a draft PR payload without network access")
+    draft.add_argument("repository", help="GitHub owner/name")
+    draft.add_argument("issue_number", type=int)
+    draft.add_argument("title")
+    draft.add_argument("head", help="Already-pushed branch name")
+    draft.add_argument("--base", default="main")
+    draft.add_argument("--body", default="")
     return parser
 
 
@@ -32,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args = parser.parse_args(argv)
         settings = Settings.from_env()
-        workspace = args.workspace or str(settings.workspace)
+        workspace = getattr(args, "workspace", None) or str(settings.workspace)
         if args.command == "plan":
             result = Agent(max_steps=settings.max_steps).plan(
                 Task(prompt=args.prompt, workspace=workspace)
@@ -54,6 +62,14 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(result.summary)
             return 0 if result.status == "completed" else 1
+        if args.command == "draft-preview":
+            preview = preview_from_issue(
+                IssueInput(args.repository, args.issue_number, args.title, args.body),
+                args.head,
+                args.base,
+            )
+            print(json.dumps({**preview.__dict__, "fingerprint": preview.fingerprint()}, indent=2, sort_keys=True))
+            return 0
         parser.error("unknown command")
     except (ConfigurationError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

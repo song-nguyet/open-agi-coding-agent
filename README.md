@@ -42,7 +42,25 @@ Task -> Planner -> Executor -> Verifier -> Evaluation
 - `src/agi_coding_agent/` — runtime packages
 - `evals/` — benchmark task format and evaluation notes
 - `docs/` — architecture and contributor documentation
+- `COMPATIBILITY.md` — API/CLI compatibility and release gates
 - `.github/` — CI, issue templates, and pull-request guidance
+
+## M4–M8 foundations
+
+- `MemoryStore` only returns approved, unexpired records; memory is not enabled implicitly.
+- `SkillCatalog` loads versioned declarative JSON manifests; skill text is data, never executable authority.
+- `SequentialWorkflow` is an injected role harness with shared output/time/role bounds. It does not assume multi-agent quality gains.
+- `draft-preview` produces a local GitHub draft payload and fingerprint without network access. Submission requires an operator approval and network policy; no push, merge, or ready-for-review endpoint exists.
+- `ExperimentRunner` exports hashes and aggregate metadata, not prompts or raw outputs.
+- `COMPATIBILITY.md` documents API expectations and the evidence required before v1.0.
+
+Example offline draft preview:
+
+```bash
+agi-coding-agent draft-preview owner/repo 42 "Investigate issue" agent/issue-42 --body "Context supplied by the maintainer"
+```
+
+See [M4–M8 architecture notes](docs/architecture/m4-m8.md) for boundaries and current limitations.
 
 ## Safety defaults
 

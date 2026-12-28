@@ -1,0 +1,9 @@
+{
+  "skill_id": "python-tests",
+  "version": "1.0.0",
+  "summary": "Run repository tests, inspect failures, and report results without claiming fixes that were not applied.",
+  "inputs": ["workspace", "test-command"],
+  "outputs": ["test-report", "failure-summary"],
+  "permissions": ["workspace-read", "approved-test-command"],
+  "evaluation_refs": ["eval:001-fix-test", "eval:003-security-review"]
+}

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 from .models import AgentResult, Event, Task
+
+__all__ = ["Agent", "AgentResult"]
 from .planner import make_plan
 from .provider import DryRunProvider, ModelProvider
 from .runtime import BoundedRuntime, RuntimeConfig
-from .tracing import EventSink
+from .tracing import EventSink, redact
 
 
 @dataclass
@@ -58,10 +61,16 @@ class Agent:
             if sink is not None:
                 for event in events:
                     sink.emit(event)
-            status = "completed" if runtime_result.status == "completed" else "failed"
+            status: Literal["completed", "failed"] = (
+                "completed" if runtime_result.status == "completed" else "failed"
+            )
             return AgentResult(task.task_id, status, runtime_result.response, events=events)
         except Exception as exc:
-            event = Event("task.failed", str(exc), metadata={"task_id": task.task_id})
+            event = Event(
+                "task.failed",
+                redact(f"{type(exc).__name__}: {exc}"),
+                metadata={"task_id": task.task_id},
+            )
             if sink is not None:
                 sink.emit(event)
             return AgentResult(task.task_id, "failed", "Task failed within runtime policy.", events=(event,))

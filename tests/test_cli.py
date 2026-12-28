@@ -17,6 +17,14 @@ def test_cli_run_json(capsys, workspace) -> None:
     assert payload["status"] == "completed"
 
 
+def test_draft_preview_command_is_offline(capsys) -> None:
+    exit_code = main(["draft-preview", "song-nguyet/repo", "12", "Fix issue", "agent/fix", "--body", "details"])
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["draft"] is True
+    assert payload["fingerprint"]
+
+
 def test_cli_rejects_empty_prompt(capsys, workspace) -> None:
     exit_code = main(["plan", "", "--workspace", str(workspace)])
     assert exit_code == 2
