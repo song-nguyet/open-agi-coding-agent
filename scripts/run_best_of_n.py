@@ -8,6 +8,9 @@ import tempfile
 from pathlib import Path
 
 from agi_coding_agent.best_of_n import BestOfNError, BestOfNRunner
+from agi_coding_agent.context import ContextAssembler
+from agi_coding_agent.index import RepositoryIndex
+from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.verified_runner import VerifyCommand
@@ -28,10 +31,26 @@ def main() -> int:
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--max-steps", type=int, default=8)
     parser.add_argument("--output", type=Path, default=Path("build/best-of-n-result.json"))
+    parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
+    parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
+    parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
     policy = Policy(allow_write=True, allow_shell=True)
+    context_provider = None
+    memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
+    repository_index = None
+    if args.index_file is not None:
+        repository_index = RepositoryIndex.load(args.index_file)
+    elif args.build_index:
+        repository_index = RepositoryIndex.build(args.workspace)
+    if memory_store is not None or repository_index is not None:
+        assembler = ContextAssembler(
+            memory_store=memory_store,
+            repository_index=repository_index,
+        )
+        context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
     with tempfile.TemporaryDirectory(prefix="agi-bestofn-checkpoints-") as temporary:
         try:
             runner = BestOfNRunner(
@@ -42,6 +61,7 @@ def main() -> int:
                 verify_commands=commands,
                 samples=args.samples,
                 max_steps=args.max_steps,
+                context_provider=context_provider,
             )
             result = runner.run(args.prompt)
         except (BestOfNError, ValueError) as exc:

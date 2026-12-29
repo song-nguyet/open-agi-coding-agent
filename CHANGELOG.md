@@ -43,6 +43,7 @@
 - Added approval-gated `ImprovementCycle` orchestration, `scripts/run_improvement_cycle.py`, and sandboxed CLI `run --allow-shell` via Docker with `--sandbox-image`.
 - Added deterministic approval-gated memory candidate mining from failures and `--memory-output` in `scripts/mine_trajectories.py`.
 - Added optional cost budgets (`Pricing`, `RuntimeConfig.max_cost_usd`) and provider input/output token split reporting.
+- Added `--memory-file`, `--index-file`, and `--build-index` context options to `scripts/run_best_of_n.py`.
 - Added `ProviderRoleRunner` for bounded provider-backed `SequentialWorkflow` roles.
 - Added `BestOfNRunner` independent verified sampling with deterministic reports and `scripts/run_best_of_n.py`.
 

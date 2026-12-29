@@ -1,0 +1,63 @@
+from pathlib import Path
+
+
+def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, capsys) -> None:
+    import sys
+
+    from agi_coding_agent.memory import MemoryStore, new_memory
+    from scripts import run_best_of_n
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "app.py").write_text("alpha = 1\n", encoding="utf-8")
+    memory_file = tmp_path / "memory.jsonl"
+    store = MemoryStore(memory_file)
+    store.add(new_memory("Run ruff before pytest", "repo:README", approved=True))
+    seen: dict[str, object] = {}
+
+    class FakeResult:
+        status = "passed"
+        samples: tuple[object, ...] = ()
+        selected_sample = 1
+        restored = False
+
+        def write(self, path: Path) -> None:
+            path.write_text("{}", encoding="utf-8")
+
+    class FakeRunner:
+        def __init__(self, **kwargs) -> None:
+            seen.update(kwargs)
+
+        def run(self, prompt: str) -> FakeResult:
+            assert "Fix app" in prompt
+            return FakeResult()
+
+    monkeypatch.setattr(run_best_of_n, "BestOfNRunner", FakeRunner)
+    monkeypatch.setattr(
+        run_best_of_n, "create_provider_from_env", lambda *args, **kwargs: object()
+    )
+    output = tmp_path / "result.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_best_of_n.py",
+            "Fix app",
+            "--workspace",
+            str(workspace),
+            "--memory-file",
+            str(memory_file),
+            "--build-index",
+            "--output",
+            str(output),
+        ],
+    )
+    assert run_best_of_n.main() == 0
+    context_provider = seen["context_provider"]
+    assert callable(context_provider)
+    text = context_provider("Fix app with ruff pytest")
+    assert "Run ruff before pytest" in text
+    assert "Workspace files" in text
+    assert "app.py" in text
+    assert output.read_text(encoding="utf-8") == "{}"
+    capsys.readouterr()
