@@ -18,6 +18,7 @@
 - Added `ExecutionRunner` and `ExecutionTask`: isolated fixture copy, hidden-test grading through an injected sandbox, per-task failure isolation, and deterministic execution reports.
 - Added `agent_solver`, an end-to-end example execution fixture, and `scripts/run_execution_eval.py` with `--fail-on-failure`.
 - Added multi-provider support: native Anthropic and Gemini adapters, OpenAI-compatible presets for 25+ providers/local runtimes, vendor API-key env fallbacks, Azure `api-key` auth, and `create_provider_from_env`.
+- Added policy-gated `search_files` and `replace_in_file` workspace tools and advertised registry tool specs to tool-aware providers.
 - Added `SandboxedWorkspaceTools` and `agent_solver(..., sandbox_factory=...)` so agent shell calls run inside the container sandbox; execution eval script enables it by default.
 
 ## 0.1.0-dev0

@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from .policy import Policy
+from .repository import RepositoryReader, SearchHit
 
 
 class ShellResult:
@@ -46,6 +47,23 @@ class WorkspaceTools:
             temporary = Path(handle.name)
             handle.write(content)
         os.replace(temporary, path)
+
+    def search_files(self, needle: str, max_hits: int = 50) -> tuple[SearchHit, ...]:
+        if not needle or max_hits < 1:
+            raise ValueError("needle and max_hits must be positive")
+        return RepositoryReader(self.workspace, self.policy).search(needle, max_hits=max_hits)
+
+    def replace_in_file(self, relative_path: str, old_text: str, new_text: str) -> None:
+        self.policy.require_write()
+        if not old_text:
+            raise ValueError("old_text must not be empty")
+        content = self.read_file(relative_path)
+        occurrences = content.count(old_text)
+        if occurrences == 0:
+            raise ValueError("old_text was not found")
+        if occurrences > 1:
+            raise ValueError("old_text matches multiple locations")
+        self.write_file(relative_path, content.replace(old_text, new_text, 1))
 
     def run_shell(self, argv: list[str], timeout_seconds: float = 30.0) -> ShellResult:
         self.policy.require_shell()

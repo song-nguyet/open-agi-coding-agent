@@ -5,8 +5,11 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 from .registry import ToolRegistry, ToolSpec
+from .repository import SearchHit
 from .sandbox import SandboxResult
 from .tools import ShellResult
+
+MAX_SEARCH_OUTPUT_CHARS = 8_000
 
 
 class ToolArgumentError(ValueError):
@@ -18,6 +21,12 @@ class WorkspaceToolset(Protocol):
         ...
 
     def write_file(self, relative_path: str, content: str) -> None:
+        ...
+
+    def search_files(self, needle: str, max_hits: int = 50) -> tuple[SearchHit, ...]:
+        ...
+
+    def replace_in_file(self, relative_path: str, old_text: str, new_text: str) -> None:
         ...
 
     def run_shell(self, argv: list[str], timeout_seconds: float = 30.0) -> ShellResult | SandboxResult:
@@ -36,6 +45,18 @@ def workspace_registry(tools: WorkspaceToolset) -> ToolRegistry:
         lambda args: _write(tools, args),
     )
     registry.register(
+        ToolSpec("search_files", "read", "Search workspace files for a literal string."),
+        lambda args: _search(tools, args),
+    )
+    registry.register(
+        ToolSpec(
+            "replace_in_file",
+            "write",
+            "Atomically replace one unique literal text match inside a workspace file.",
+        ),
+        lambda args: _replace(tools, args),
+    )
+    registry.register(
         ToolSpec("run_shell", "shell", "Run an allowlisted command inside the approved workspace."),
         lambda args: _shell(tools, args),
     )
@@ -52,6 +73,31 @@ def _string_arg(args: dict[str, Any], key: str) -> str:
 def _write(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     tools.write_file(_string_arg(args, "path"), _string_arg(args, "content"))
     return "written"
+
+
+def _search(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    needle = _string_arg(args, "needle")
+    if not needle.strip():
+        raise ToolArgumentError("needle must not be blank")
+    max_hits = args.get("max_hits", 50)
+    if isinstance(max_hits, bool) or not isinstance(max_hits, int) or not 1 <= max_hits <= 200:
+        raise ToolArgumentError("max_hits must be an integer between 1 and 200")
+    hits = tools.search_files(needle, max_hits=max_hits)
+    if not hits:
+        return "no matches"
+    return "\n".join(f"{hit.path}:{hit.line}: {hit.text}" for hit in hits)[:MAX_SEARCH_OUTPUT_CHARS]
+
+
+def _replace(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    old_text = _string_arg(args, "old_text")
+    if not old_text:
+        raise ToolArgumentError("old_text must not be empty")
+    tools.replace_in_file(
+        _string_arg(args, "path"),
+        old_text,
+        _string_arg(args, "new_text"),
+    )
+    return "replaced 1 occurrence"
 
 
 def _shell(tools: WorkspaceToolset, args: dict[str, Any]) -> str:

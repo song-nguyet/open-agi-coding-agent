@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .policy import Policy
+from .repository import SearchHit
 from .tools import WorkspaceTools
 
 
@@ -64,6 +65,12 @@ class SandboxedWorkspaceTools:
 
     def write_file(self, relative_path: str, content: str) -> None:
         self._files.write_file(relative_path, content)
+
+    def search_files(self, needle: str, max_hits: int = 50) -> tuple[SearchHit, ...]:
+        return self._files.search_files(needle, max_hits=max_hits)
+
+    def replace_in_file(self, relative_path: str, old_text: str, new_text: str) -> None:
+        self._files.replace_in_file(relative_path, old_text, new_text)
 
     def run_shell(self, argv: list[str], timeout_seconds: float = 30.0) -> SandboxResult:
         self.policy.require_shell()

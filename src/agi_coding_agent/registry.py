@@ -40,6 +40,9 @@ class ToolRegistry:
             raise ValueError("tool name must be unique and non-empty")
         self._tools[spec.name] = (spec, handler)
 
+    def specs(self) -> tuple[ToolSpec, ...]:
+        return tuple(spec for spec, _ in self._tools.values())
+
     def invoke(self, call: ToolCall, policy: Policy) -> ToolResult:
         if call.name not in self._tools:
             return ToolResult(call.call_id, call.name, False, "unknown tool")

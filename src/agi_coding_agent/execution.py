@@ -8,7 +8,7 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from .agent import Agent
 from .coding_tools import workspace_registry
@@ -16,6 +16,7 @@ from .evaluation import EvaluationError
 from .models import Task
 from .policy import Policy
 from .provider import ModelProvider
+from .registry import ToolRegistry, ToolSpec
 from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
 from .tools import WorkspaceTools
 
@@ -33,6 +34,10 @@ SandboxFactory = Callable[[Path], SandboxRunner]
 
 class AgentRunError(RuntimeError):
     """Raised when the agent solver does not complete a task."""
+
+
+class _ToolAwareProvider(Protocol):
+    tools: tuple[ToolSpec, ...]
 
 
 def agent_solver(
@@ -59,6 +64,7 @@ def agent_solver(
             tools = workspace_registry(toolset)
         else:
             tools = workspace_registry(WorkspaceTools(workspace, active_policy))
+        _advertise_tools(provider, tools)
         result = Agent(max_steps, max_tokens, timeout_seconds).run(
             Task(task.prompt, str(workspace), task.task_id),
             provider=provider,
@@ -69,6 +75,15 @@ def agent_solver(
             raise AgentRunError("agent did not complete the task")
 
     return solve
+
+
+def _advertise_tools(provider: ModelProvider, tools: ToolRegistry) -> None:
+    if not hasattr(provider, "tools"):
+        return
+    try:
+        cast(_ToolAwareProvider, provider).tools = tools.specs()
+    except (AttributeError, TypeError):
+        return
 
 
 @dataclass(frozen=True)
