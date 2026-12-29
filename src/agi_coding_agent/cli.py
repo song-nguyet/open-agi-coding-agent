@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .agent import Agent
-from .coding_tools import workspace_registry
+from .coding_tools import WorkspaceToolset, workspace_registry
 from .config import ConfigurationError, Settings
 from .context import ContextAssembler
 from .github_draft import IssueInput, preview_from_issue
@@ -20,6 +20,7 @@ from .models import Task
 from .policy import Policy
 from .provider import ModelProvider, create_provider_from_env
 from .registry import ToolRegistry
+from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 from .tools import WorkspaceTools
 from .tracing import load_trace, render_trace
 
@@ -37,7 +38,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
     run.add_argument("--json", action="store_true", help="Emit structured JSON")
     run.add_argument("--allow-write", action="store_true", help="Grant workspace file write tools")
-    run.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tools")
+    run.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tools in Docker sandbox")
+    run.add_argument(
+        "--sandbox-image",
+        default="python:3.11-slim",
+        help="Container image used when --allow-shell is enabled",
+    )
     run.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
     run.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     run.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
@@ -80,7 +86,16 @@ def main(argv: list[str] | None = None) -> int:
             policy: Policy | None = None
             if args.allow_write or args.allow_shell:
                 policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
-                tools = workspace_registry(WorkspaceTools(Path(workspace), policy), extended=True)
+                workspace_path = Path(workspace)
+                toolset: WorkspaceToolset
+                if args.allow_shell:
+                    sandbox = DockerSandbox(
+                        workspace_path, SandboxConfig(image=args.sandbox_image)
+                    )
+                    toolset = SandboxedWorkspaceTools(workspace_path, policy, sandbox)
+                else:
+                    toolset = WorkspaceTools(workspace_path, policy)
+                tools = workspace_registry(toolset, extended=True)
             prompt = args.prompt
             memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
             repository_index = None
