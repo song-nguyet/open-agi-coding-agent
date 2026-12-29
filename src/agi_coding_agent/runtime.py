@@ -15,6 +15,16 @@ from .registry import ToolRegistry
 from .tracing import redact
 
 MAX_OBSERVATION_CHARS = 8_000
+OMITTED_CONTEXT_MARKER = "[earlier context omitted]\n"
+
+
+def _append_context(current: str, piece: str, limit: int | None) -> str:
+    combined = f"{current}\n{piece}".strip() if current else piece
+    if limit is None or len(combined) <= limit:
+        return combined
+    if limit <= len(OMITTED_CONTEXT_MARKER):
+        return combined[-limit:]
+    return OMITTED_CONTEXT_MARKER + combined[-(limit - len(OMITTED_CONTEXT_MARKER)):]
 
 
 class RuntimeLimitError(RuntimeError):
@@ -64,10 +74,17 @@ class RuntimeConfig:
     timeout_seconds: float = 120.0
     max_cost_usd: float | None = None
     pricing: Pricing | None = None
+    max_context_chars: int | None = None
 
     def __post_init__(self) -> None:
         if self.max_steps < 1 or self.max_tokens < 1 or self.timeout_seconds <= 0:
             raise ValueError("runtime budgets must be positive")
+        if self.max_context_chars is not None and (
+            isinstance(self.max_context_chars, bool)
+            or not isinstance(self.max_context_chars, int)
+            or self.max_context_chars < 1
+        ):
+            raise ValueError("max_context_chars must be a positive integer")
         if self.pricing is not None and not isinstance(self.pricing, Pricing):
             raise ValueError("pricing must be a Pricing instance")
         if self.max_cost_usd is not None:
@@ -150,7 +167,9 @@ class BoundedRuntime:
             state.cost_usd += turn_cost
             last_response = response.text
             if response.text:
-                state.context = (state.context + "\n" + response.text).strip()
+                state.context = _append_context(
+                    state.context, response.text, self.config.max_context_chars
+                )
             if conversation is not None:
                 messages.append(
                     ProviderMessage("assistant", response.text, response.tool_calls)
@@ -181,7 +200,11 @@ class BoundedRuntime:
                                 metadata={"tool": call.name, "ok": result.ok},
                             )
                         )
-                    state.context = (state.context + "\nObservation: " + observation).strip()
+                    state.context = _append_context(
+                        state.context,
+                        "Observation: " + observation,
+                        self.config.max_context_chars,
+                    )
                     if conversation is not None:
                         messages.append(
                             ProviderMessage(
@@ -203,5 +226,6 @@ def result_to_dict(result: RuntimeResult) -> dict[str, Any]:
         "response": result.response,
         "step_count": result.state.step_count,
         "tokens_used": result.state.tokens_used,
+        "cost_usd": result.state.cost_usd,
         "events": [event.to_dict() for event in result.state.events],
     }

@@ -53,6 +53,7 @@ class AgentResult:
     events: tuple[Event, ...] = ()
     step_count: int = 0
     tokens_used: int = 0
+    cost_usd: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -63,4 +64,5 @@ class AgentResult:
             "events": [event.to_dict() for event in self.events],
             "step_count": self.step_count,
             "tokens_used": self.tokens_used,
+            "cost_usd": self.cost_usd,
         }

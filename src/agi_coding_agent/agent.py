@@ -13,7 +13,7 @@ from .registry import ToolRegistry
 __all__ = ["Agent", "AgentResult"]
 from .planner import make_plan
 from .provider import DryRunProvider, ModelProvider
-from .runtime import BoundedRuntime, RuntimeConfig
+from .runtime import BoundedRuntime, Pricing, RuntimeConfig
 from .tracing import EventSink, redact
 
 
@@ -22,10 +22,15 @@ class Agent:
     max_steps: int = 8
     max_tokens: int = 4096
     timeout_seconds: float = 120.0
+    max_context_chars: int | None = None
+    pricing: Pricing | None = None
+    max_cost_usd: float | None = None
 
     def __post_init__(self) -> None:
         if self.max_steps < 1 or self.max_tokens < 1 or self.timeout_seconds <= 0:
             raise ValueError("agent budgets must be positive")
+        if self.max_context_chars is not None and self.max_context_chars < 1:
+            raise ValueError("max_context_chars must be positive")
 
     def plan(self, task: Task) -> AgentResult:
         steps = make_plan(task.prompt, self.max_steps)
@@ -63,7 +68,14 @@ class Agent:
             if tools is not None:
                 advertise_tool_specs(active_provider, tools)
             runtime_result = BoundedRuntime(
-                RuntimeConfig(self.max_steps, self.max_tokens, self.timeout_seconds)
+                RuntimeConfig(
+                    self.max_steps,
+                    self.max_tokens,
+                    self.timeout_seconds,
+                    max_cost_usd=self.max_cost_usd,
+                    pricing=self.pricing,
+                    max_context_chars=self.max_context_chars,
+                )
             ).run(task, active_provider, tools=tools, policy=policy)
             events = tuple(runtime_result.state.events)
             if sink is not None:
@@ -79,6 +91,7 @@ class Agent:
                 events=events,
                 step_count=runtime_result.state.step_count,
                 tokens_used=runtime_result.state.tokens_used,
+                cost_usd=runtime_result.state.cost_usd,
             )
         except Exception as exc:  # noqa: BLE001 - convert provider failures to safe task results
             event = Event(

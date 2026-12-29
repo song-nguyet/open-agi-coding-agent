@@ -20,6 +20,7 @@ from .models import Task
 from .policy import Policy
 from .provider import ModelProvider, create_provider_from_env
 from .registry import ToolRegistry
+from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 from .tools import WorkspaceTools
 from .tracing import load_trace, render_trace
@@ -47,6 +48,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
     run.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     run.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
+    run.add_argument("--max-context-chars", type=int, default=None)
+    run.add_argument("--max-cost-usd", type=float, default=None)
+    run.add_argument("--price-input-per-million", type=float, default=None)
+    run.add_argument("--price-output-per-million", type=float, default=None)
     draft = subparsers.add_parser("draft-preview", help="Preview a draft PR payload without network access")
     draft.add_argument("repository", help="GitHub owner/name")
     draft.add_argument("issue_number", type=int)
@@ -110,9 +115,21 @@ def main(argv: list[str] | None = None) -> int:
                 ).build(args.prompt, Path(workspace))
                 if packet.text:
                     prompt = f"{args.prompt}\n\n{packet.text}"
+            pricing = None
+            if args.price_input_per_million is not None or args.price_output_per_million is not None:
+                if args.price_input_per_million is None or args.price_output_per_million is None:
+                    raise ConfigurationError("both price input and output per million are required")
+                pricing = Pricing(args.price_input_per_million, args.price_output_per_million)
+            if args.max_cost_usd is not None and pricing is None:
+                raise ConfigurationError(
+                    "price input/output per million are required when --max-cost-usd is set"
+                )
             result = Agent(
                 max_steps=settings.max_steps,
                 timeout_seconds=settings.timeout_seconds,
+                max_context_chars=args.max_context_chars,
+                pricing=pricing,
+                max_cost_usd=args.max_cost_usd,
             ).run(Task(prompt=prompt, workspace=workspace), provider=provider, tools=tools, policy=policy)
             if args.json:
                 print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
