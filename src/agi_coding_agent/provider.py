@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -21,32 +20,6 @@ class ProviderError(RuntimeError):
 
 class MalformedResponseError(ValueError):
     """Raised when a provider response does not match the expected schema."""
-
-
-@dataclass(frozen=True)
-class Pricing:
-    """Optional USD pricing per million input/output tokens."""
-
-    input_per_million: float
-    output_per_million: float
-
-    def __post_init__(self) -> None:
-        for value in (self.input_per_million, self.output_per_million):
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
-                or value < 0
-            ):
-                raise ValueError("pricing values must be finite non-negative numbers")
-
-    def cost(self, input_tokens: int, output_tokens: int) -> float:
-        if input_tokens < 0 or output_tokens < 0:
-            raise ValueError("token counts must be non-negative")
-        return (
-            input_tokens * self.input_per_million
-            + output_tokens * self.output_per_million
-        ) / 1_000_000
 
 
 @dataclass(frozen=True)

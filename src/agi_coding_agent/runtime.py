@@ -10,7 +10,7 @@ from typing import Any, Protocol, cast
 
 from .models import Event, Task
 from .policy import Policy
-from .provider import DryRunProvider, ModelProvider, Pricing, ProviderMessage, ProviderResponse
+from .provider import DryRunProvider, ModelProvider, ProviderMessage, ProviderResponse
 from .registry import ToolRegistry
 from .tracing import redact
 
@@ -26,6 +26,24 @@ class _ConversationProvider(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class Pricing:
+    """USD cost per million input/output tokens."""
+
+    input_per_million: float
+    output_per_million: float
+
+    def __post_init__(self) -> None:
+        for value in (self.input_per_million, self.output_per_million):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+                or value < 0
+            ):
+                raise ValueError("pricing values must be finite non-negative numbers")
+
+
 @dataclass
 class AgentState:
     """Mutable state kept inside one bounded task execution."""
@@ -33,10 +51,10 @@ class AgentState:
     task_id: str
     step_count: int = 0
     tokens_used: int = 0
-    cost_usd: float = 0.0
     context: str = ""
     events: list[Event] = field(default_factory=list)
     completed: bool = False
+    cost_usd: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -50,15 +68,18 @@ class RuntimeConfig:
     def __post_init__(self) -> None:
         if self.max_steps < 1 or self.max_tokens < 1 or self.timeout_seconds <= 0:
             raise ValueError("runtime budgets must be positive")
-        if self.max_cost_usd is not None and (
-            isinstance(self.max_cost_usd, bool)
-            or not isinstance(self.max_cost_usd, (int, float))
-            or not math.isfinite(self.max_cost_usd)
-            or self.max_cost_usd < 0
-        ):
-            raise ValueError("max_cost_usd must be a finite non-negative number")
         if self.pricing is not None and not isinstance(self.pricing, Pricing):
             raise ValueError("pricing must be a Pricing instance")
+        if self.max_cost_usd is not None:
+            if (
+                isinstance(self.max_cost_usd, bool)
+                or not isinstance(self.max_cost_usd, (int, float))
+                or not math.isfinite(float(self.max_cost_usd))
+                or self.max_cost_usd <= 0
+            ):
+                raise ValueError("max_cost_usd must be a positive finite number")
+            if self.pricing is None:
+                raise ValueError("pricing is required when max_cost_usd is configured")
 
 
 @dataclass(frozen=True)
@@ -110,23 +131,23 @@ class BoundedRuntime:
             if response.tokens_used < 0:
                 raise ValueError("provider returned a negative token count")
             if response.input_tokens < 0 or response.output_tokens < 0:
-                raise ValueError("provider returned negative split token counts")
+                raise ValueError("provider returned a negative token split count")
             if state.tokens_used + response.tokens_used > self.config.max_tokens:
                 raise RuntimeLimitError("task exceeded token budget")
-            response_cost = (
-                self.config.pricing.cost(response.input_tokens, response.output_tokens)
-                if self.config.pricing is not None
-                else 0.0
-            )
-            if (
-                self.config.max_cost_usd is not None
-                and self.config.pricing is not None
-                and state.cost_usd + response_cost > self.config.max_cost_usd + 1e-12
-            ):
-                raise RuntimeLimitError("task exceeded cost budget")
+            turn_cost = 0.0
+            if self.config.pricing is not None:
+                turn_cost = (
+                    response.input_tokens * self.config.pricing.input_per_million
+                    + response.output_tokens * self.config.pricing.output_per_million
+                ) / 1_000_000.0
+                if (
+                    self.config.max_cost_usd is not None
+                    and state.cost_usd + turn_cost > self.config.max_cost_usd + 1e-12
+                ):
+                    raise RuntimeLimitError("task exceeded cost budget")
             state.step_count += 1
             state.tokens_used += response.tokens_used
-            state.cost_usd += response_cost
+            state.cost_usd += turn_cost
             last_response = response.text
             if response.text:
                 state.context = (state.context + "\n" + response.text).strip()
@@ -182,6 +203,5 @@ def result_to_dict(result: RuntimeResult) -> dict[str, Any]:
         "response": result.response,
         "step_count": result.state.step_count,
         "tokens_used": result.state.tokens_used,
-        "cost_usd": result.state.cost_usd,
         "events": [event.to_dict() for event in result.state.events],
     }
