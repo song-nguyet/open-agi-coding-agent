@@ -53,6 +53,7 @@
 - Added cost propagation through `agent_solver`/`SolverMetrics`/execution reports/trajectory metadata, pricing flags in execution eval and reviewer flags in fix pipeline script.
 - Added operator-fingerprinted memory candidate approval and `scripts/approve_memory_candidate.py`.
 - Allowed memory-approval listing without a memory file and added validated optional `--expires-at` expiry support.
+- Added tool-spec advertisement routing so `RoutingProvider` forwards advertised schemas to both cheap and strong providers.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 

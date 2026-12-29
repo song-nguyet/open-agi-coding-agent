@@ -75,6 +75,19 @@ class RoutingProvider:
         self.strong = strong
         self.threshold_chars = threshold_chars
 
+    @property
+    def tools(self) -> tuple[object, ...]:
+        return tuple(getattr(self.cheap, "tools", ()))
+
+    @tools.setter
+    def tools(self, value: tuple[object, ...]) -> None:
+        for provider in (self.cheap, self.strong):
+            if hasattr(provider, "tools"):
+                try:
+                    provider.tools = value
+                except (AttributeError, TypeError):
+                    continue
+
     def _choose(self, size: int) -> ModelProvider:
         return self.strong if size > self.threshold_chars else self.cheap
 

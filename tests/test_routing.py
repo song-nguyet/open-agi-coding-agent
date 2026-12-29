@@ -114,6 +114,25 @@ def test_factory_builds_fallback_chain_with_per_entry_models() -> None:
     )
 
 
+def test_routing_provider_advertises_tools_to_both_providers(tmp_path) -> None:
+    from agi_coding_agent.coding_tools import advertise_tool_specs, workspace_registry
+    from agi_coding_agent.tools import WorkspaceTools
+
+    class ToolAwareProvider(StaticProvider):
+        def __init__(self, text: str) -> None:
+            super().__init__(text)
+            self.tools: tuple[object, ...] = ()
+
+    cheap = ToolAwareProvider("cheap")
+    strong = ToolAwareProvider("strong")
+    router = RoutingProvider(cheap, strong)
+    registry = workspace_registry(WorkspaceTools(tmp_path))
+    advertise_tool_specs(router, registry)
+    expected = ["read_file", "write_file", "search_files", "replace_in_file", "run_shell"]
+    assert [spec.name for spec in cheap.tools] == expected
+    assert [spec.name for spec in strong.tools] == expected
+
+
 def test_factory_supports_colon_in_model_for_local_provider() -> None:
     provider = create_provider_from_env(
         "ollama:llama3:8b",
