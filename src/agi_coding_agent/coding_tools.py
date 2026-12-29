@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Protocol
 
+from .policy import Policy
 from .registry import ToolRegistry, ToolSpec
-from .repository import SearchHit
+from .repository import PatchTool, RepositoryReader, SearchHit
 from .sandbox import SandboxResult
 from .tools import ShellResult
 
@@ -17,6 +19,9 @@ class ToolArgumentError(ValueError):
 
 
 class WorkspaceToolset(Protocol):
+    workspace: Path
+    policy: Policy
+
     def read_file(self, relative_path: str) -> str:
         ...
 
@@ -33,15 +38,23 @@ class WorkspaceToolset(Protocol):
         ...
 
 
-def _object_schema(
-    properties: dict[str, Any],
-    required: list[str],
-) -> dict[str, Any]:
+_VERIFICATION_COMMANDS: dict[str, tuple[str, ...]] = {
+    "test": ("pytest", "-q"),
+    "lint": ("ruff", "check", "."),
+    "type": ("mypy", "src"),
+}
+
+
+def _object_schema(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": required}
 
 
-def workspace_registry(tools: WorkspaceToolset) -> ToolRegistry:
-    """Register read/write/shell workspace tools under the tools' policy."""
+def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> ToolRegistry:
+    """Register read/write/search/replace/shell tools under the tools' policy.
+
+    With extended=True, additional list_files, sha256-guarded patch_file,
+    search_repo alias, and fixed-command run_verification tools are added.
+    """
     registry = ToolRegistry()
     registry.register(
         ToolSpec(
@@ -110,6 +123,61 @@ def workspace_registry(tools: WorkspaceToolset) -> ToolRegistry:
         ),
         lambda args: _shell(tools, args),
     )
+    if extended:
+        reader = RepositoryReader(tools.workspace, tools.policy)
+        patch = PatchTool(tools.workspace, tools.policy)
+        registry.register(
+            ToolSpec(
+                "search_repo",
+                "read",
+                "Search workspace files for a literal string.",
+                _object_schema(
+                    {
+                        "query": {"type": "string"},
+                        "max_hits": {"type": "integer", "minimum": 1, "maximum": 100},
+                    },
+                    ["query"],
+                ),
+            ),
+            lambda args: _search_repo(tools, args),
+        )
+        registry.register(
+            ToolSpec(
+                "list_files",
+                "read",
+                "List workspace files (excluding .git).",
+                _object_schema({"limit": {"type": "integer", "minimum": 1, "maximum": 500}}, []),
+            ),
+            lambda args: _list_files(reader, args),
+        )
+        registry.register(
+            ToolSpec(
+                "patch_file",
+                "write",
+                "Replace a file only if its current sha256 matches.",
+                _object_schema(
+                    {
+                        "path": {"type": "string"},
+                        "content": {"type": "string"},
+                        "expected_sha256": {"type": "string"},
+                    },
+                    ["path", "content", "expected_sha256"],
+                ),
+            ),
+            lambda args: _patch(patch, args),
+        )
+        registry.register(
+            ToolSpec(
+                "run_verification",
+                "shell",
+                "Run a fixed test, lint, or type check command.",
+                _object_schema(
+                    {"check": {"type": "string", "enum": ["test", "lint", "type"]}},
+                    ["check"],
+                ),
+            ),
+            lambda args: _verification(tools, args),
+        )
     return registry
 
 
@@ -150,6 +218,33 @@ def _replace(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     return "replaced 1 occurrence"
 
 
+def _search_repo(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    query = _string_arg(args, "query")
+    max_hits = args.get("max_hits", 100)
+    if not isinstance(max_hits, int) or isinstance(max_hits, bool) or max_hits < 1 or max_hits > 100:
+        raise ToolArgumentError("max_hits must be an integer between 1 and 100")
+    hits = tools.search_files(query, max_hits=max_hits)
+    if not hits:
+        return "no matches"
+    return "\n".join(f"{hit.path}:{hit.line}: {hit.text}" for hit in hits)
+
+
+def _list_files(reader: RepositoryReader, args: dict[str, Any]) -> str:
+    limit = args.get("limit", 200)
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1 or limit > 500:
+        raise ToolArgumentError("limit must be an integer between 1 and 500")
+    return "\n".join(reader.list_files(limit=limit))
+
+
+def _patch(patch: PatchTool, args: dict[str, Any]) -> str:
+    updated = patch.replace(
+        _string_arg(args, "path"),
+        _string_arg(args, "content"),
+        _string_arg(args, "expected_sha256"),
+    )
+    return f"sha256={updated.sha256}"
+
+
 def _shell(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     argv = args.get("argv")
     if not isinstance(argv, list) or not all(isinstance(part, str) for part in argv):
@@ -161,3 +256,13 @@ def _shell(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     if result.timed_out:
         raise ToolArgumentError("command timed out")
     return f"exit_code={result.returncode}\n{result.output}"
+
+
+def _verification(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    check = _string_arg(args, "check")
+    if check not in _VERIFICATION_COMMANDS:
+        raise ToolArgumentError("check must be one of test, lint, type")
+    result = tools.run_shell(list(_VERIFICATION_COMMANDS[check]), timeout_seconds=120.0)
+    if result.timed_out:
+        raise ToolArgumentError("verification timed out")
+    return f"{check}: exit_code={result.returncode}\n{result.output}"

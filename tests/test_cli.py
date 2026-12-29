@@ -117,3 +117,70 @@ def test_cli_rejects_unknown_provider(capsys, workspace, monkeypatch) -> None:
     exit_code = main(["run", "Do work", "--workspace", str(workspace)])
     assert exit_code == 2
     assert "unsupported provider" in capsys.readouterr().err
+
+
+def test_cli_run_allow_write_edits_workspace(capsys, workspace, monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderResponse
+    from agi_coding_agent.registry import ToolCall
+
+    class EditingProvider:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def complete(self, task, context):
+            del task, context
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderResponse(
+                    "",
+                    tokens_used=2,
+                    done=False,
+                    tool_calls=(
+                        ToolCall(
+                            "c1",
+                            "write_file",
+                            {"path": "out.txt", "content": "hello"},
+                        ),
+                    ),
+                )
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr(
+        "agi_coding_agent.cli.create_provider_from_env",
+        lambda *args, **kwargs: EditingProvider(),
+    )
+    exit_code = main(["run", "Write out", "--workspace", str(workspace), "--allow-write", "--json"])
+    assert exit_code == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "completed"
+    assert (workspace / "out.txt").read_text(encoding="utf-8") == "hello"
+
+
+def test_cli_run_without_allow_write_cannot_edit(capsys, workspace, monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderResponse
+    from agi_coding_agent.registry import ToolCall
+
+    class EditingProvider:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def complete(self, task, context):
+            del task, context
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderResponse(
+                    "",
+                    tokens_used=2,
+                    done=False,
+                    tool_calls=(ToolCall("c1", "write_file", {"path": "out.txt", "content": "no"}),),
+                )
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr(
+        "agi_coding_agent.cli.create_provider_from_env",
+        lambda *args, **kwargs: EditingProvider(),
+    )
+    exit_code = main(["run", "Write out", "--workspace", str(workspace), "--json"])
+    assert exit_code == 0
+    assert not (workspace / "out.txt").exists()

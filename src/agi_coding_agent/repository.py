@@ -42,6 +42,21 @@ class RepositoryReader:
         content = path.read_text(encoding="utf-8")
         return FileContent(relative_path, content, hashlib.sha256(content.encode()).hexdigest())
 
+    def list_files(self, limit: int = 200) -> tuple[str, ...]:
+        if limit < 1 or limit > 500:
+            raise ValueError("limit must be between 1 and 500")
+        files: list[str] = []
+        for path in sorted(self.workspace.rglob("*")):
+            if len(files) >= limit:
+                break
+            if not path.is_file() or path.is_symlink():
+                continue
+            relative = path.relative_to(self.workspace)
+            if ".git" in relative.parts:
+                continue
+            files.append(str(relative))
+        return tuple(files)
+
     def search(self, needle: str, max_hits: int = 100, max_bytes: int = 1_000_000) -> tuple[SearchHit, ...]:
         if not needle or max_hits < 1 or max_bytes < 1:
             raise ValueError("needle and search limits must be positive")
