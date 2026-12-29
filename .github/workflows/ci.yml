@@ -40,6 +40,7 @@ jobs:
           python scripts/run_fix_pipeline.py --help
           python scripts/run_improvement_cycle.py --help
           python scripts/run_verified_task.py --help
+          python scripts/run_best_of_n.py --help
           python scripts/run_execution_eval.py --help
       - name: Planning benchmark smoke test
         run: python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing --fail-on-failure --output build/benchmark-report.json

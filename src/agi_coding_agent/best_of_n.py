@@ -1,0 +1,123 @@
+"""Best-of-N independent verified samples with workspace restore."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from .execution import SandboxFactory
+from .policy import Policy
+from .provider import ModelProvider
+from .verified_runner import (
+    VerificationCheck,
+    VerifiedCodingRunner,
+    VerifiedRunError,
+    VerifyCommand,
+)
+
+
+class BestOfNError(ValueError):
+    """Raised when best-of-N configuration or request is invalid."""
+
+
+@dataclass(frozen=True)
+class SampleOutcome:
+    sample_index: int
+    passed: bool
+    checks: tuple[VerificationCheck, ...] = ()
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class BestOfNResult:
+    schema_version: int
+    status: Literal["passed", "failed"]
+    total_samples: int
+    selected_sample: int | None
+    samples: tuple[SampleOutcome, ...]
+    restored: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def write(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(self.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+
+
+class BestOfNRunner:
+    """Try independent verified samples and keep the first passing workspace."""
+
+    def __init__(
+        self,
+        *,
+        workspace: Path,
+        provider: ModelProvider,
+        policy: Policy,
+        checkpoints_dir: Path,
+        verify_commands: tuple[VerifyCommand, ...] | list[VerifyCommand],
+        samples: int = 3,
+        max_steps: int = 8,
+        max_tokens: int = 4096,
+        timeout_seconds: float = 120.0,
+        check_timeout_seconds: float = 120.0,
+        sandbox_factory: SandboxFactory | None = None,
+        context_provider: Callable[[str], str] | None = None,
+    ) -> None:
+        if samples < 1 or samples > 50:
+            raise BestOfNError("samples must be between 1 and 50")
+        commands = tuple(verify_commands)
+        if not commands:
+            raise BestOfNError("verify_commands must not be empty")
+        try:
+            self._runner = VerifiedCodingRunner(
+                workspace=workspace,
+                provider=provider,
+                policy=policy,
+                checkpoints_dir=checkpoints_dir,
+                verify_commands=commands,
+                max_attempts=1,
+                max_steps=max_steps,
+                max_tokens=max_tokens,
+                timeout_seconds=timeout_seconds,
+                check_timeout_seconds=check_timeout_seconds,
+                restore_on_failure=True,
+                sandbox_factory=sandbox_factory,
+                context_provider=context_provider,
+            )
+        except VerifiedRunError as exc:
+            raise BestOfNError(str(exc)) from exc
+        self.samples = samples
+
+    def run(self, prompt: str) -> BestOfNResult:
+        if not prompt.strip():
+            raise BestOfNError("prompt must not be empty")
+        outcomes: list[SampleOutcome] = []
+        for index in range(1, self.samples + 1):
+            sample_prompt = f"{prompt}\n\nIndependent sample {index} of {self.samples}."
+            result = self._runner.run(sample_prompt)
+            attempt = result.attempts[-1] if result.attempts else None
+            passed = result.status == "passed"
+            outcomes.append(
+                SampleOutcome(
+                    index,
+                    passed,
+                    attempt.checks if attempt is not None else (),
+                    attempt.error if attempt is not None else None,
+                )
+            )
+            if passed:
+                return BestOfNResult(
+                    1,
+                    "passed",
+                    self.samples,
+                    index,
+                    tuple(outcomes),
+                    False,
+                )
+        return BestOfNResult(1, "failed", self.samples, None, tuple(outcomes), True)

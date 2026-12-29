@@ -44,6 +44,7 @@
 - Added deterministic approval-gated memory candidate mining from failures and `--memory-output` in `scripts/mine_trajectories.py`.
 - Added optional cost budgets (`Pricing`, `RuntimeConfig.max_cost_usd`) and provider input/output token split reporting.
 - Added `ProviderRoleRunner` for bounded provider-backed `SequentialWorkflow` roles.
+- Added `BestOfNRunner` independent verified sampling with deterministic reports and `scripts/run_best_of_n.py`.
 
 ## 0.1.0-dev0
 

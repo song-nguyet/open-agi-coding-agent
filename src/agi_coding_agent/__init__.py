@@ -4,6 +4,7 @@ __version__ = "0.1.0.dev0"
 
 from .agent import Agent, AgentResult
 from .benchmark import BenchmarkCase, BenchmarkReport, BenchmarkRunner
+from .best_of_n import BestOfNError, BestOfNResult, BestOfNRunner, SampleOutcome
 from .checkpoint import Checkpoint, CheckpointError, WorkspaceCheckpoint
 from .coding_tools import workspace_registry
 from .config import Settings
@@ -104,6 +105,9 @@ __all__ = [
     "BenchmarkCase",
     "BenchmarkReport",
     "BenchmarkRunner",
+    "BestOfNError",
+    "BestOfNResult",
+    "BestOfNRunner",
     "BoundedRuntime",
     "Checkpoint",
     "CheckpointError",
@@ -151,6 +155,7 @@ __all__ = [
     "RepositoryReader",
     "RoleRunnerError",
     "RuntimeConfig",
+    "SampleOutcome",
     "SandboxConfig",
     "SandboxResult",
     "SandboxedWorkspaceTools",

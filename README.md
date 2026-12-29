@@ -71,6 +71,7 @@ Task -> Planner -> Executor -> Verifier -> Evaluation
 - `mine_memory_candidates` derives deterministic, unapproved memory candidates from failure clusters without raw prompts/outputs (`scripts/mine_trajectories.py --memory-output ...`).
 - `RuntimeConfig(pricing=Pricing(...), max_cost_usd=...)` enforces optional USD cost budgets using provider-reported input/output token splits; providers expose `input_tokens`/`output_tokens` without assuming prices.
 - `ProviderRoleRunner` wires bounded, tool-less, redacted provider calls into `SequentialWorkflow` roles with isolated role prompts.
+- `BestOfNRunner` runs independent verified samples, keeps the first passing workspace, restores on total failure, and exports deterministic sample outcomes (`scripts/run_best_of_n.py`).
 - `docs/strategy/super-agi-roadmap.md` documents the measurable path from harness to evaluation-driven, supervised self-improvement.
 - `COMPATIBILITY.md` documents API expectations and the evidence required before v1.0.
 
