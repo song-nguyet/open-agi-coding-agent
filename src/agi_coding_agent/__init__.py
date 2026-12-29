@@ -58,6 +58,7 @@ from .provider import (
 )
 from .repository import FileContent, PatchTool, RepositoryReader, SearchHit
 from .research import ExperimentResult, ExperimentRunner, Strategy
+from .roles import ProviderRoleRunner, RoleRunnerError
 from .runtime import BoundedRuntime, Pricing, RuntimeConfig
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools, SandboxResult
 from .self_improve import (
@@ -144,9 +145,11 @@ __all__ = [
     "ProviderMessage",
     "ProviderPreset",
     "ProviderResponse",
+    "ProviderRoleRunner",
     "RepositoryIndex",
     "RepositoryIndexError",
     "RepositoryReader",
+    "RoleRunnerError",
     "RuntimeConfig",
     "SandboxConfig",
     "SandboxResult",

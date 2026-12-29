@@ -1,6 +1,6 @@
 # Long-Term Autonomous Hardening Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Move the safety-first coding agent from isolated foundations to a coherent, measured self-improvement loop with sandboxed execution by default.
 
@@ -39,11 +39,11 @@
 - Consumes: `Policy`, `SandboxedWorkspaceTools(workspace, policy, DockerSandbox(workspace))`, `workspace_registry(tools, extended=True)`
 - Produces: CLI `run --allow-shell` routes shell tool calls through `DockerSandbox`; `--sandbox-image IMAGE` selects image; no host-shell path.
 
-- [ ] **Step 1: Write the failing test** — monkeypatch `agi_coding_agent.cli.SandboxedWorkspaceTools` to a recorder and assert `--allow-shell --sandbox-image custom:tag` constructs it with a logger whose command includes `docker run --network none`; also assert provider receives sandbox tool output.
-- [ ] **Step 2: Run test to verify it fails** — `pytest tests/test_cli.py -q` fails with unexpected keyword `--sandbox-image`.
-- [ ] **Step 3: Implement** — add `--sandbox-image`; when `args.allow_shell`, build `SandboxedWorkspaceTools(Path(workspace), policy, DockerSandbox(Path(workspace), SandboxConfig(image=args.sandbox_image)))`.
-- [ ] **Step 4: Verify** — `pytest tests/test_cli.py -q` passes; `ruff`, `mypy` clean.
-- [ ] **Step 5: Commit** — `feat: route CLI shell tools through Docker sandbox`
+- [x] **Step 1: Write the failing test** — monkeypatch `agi_coding_agent.cli.SandboxedWorkspaceTools` to a recorder and assert `--allow-shell --sandbox-image custom:tag` constructs it with a logger whose command includes `docker run --network none`; also assert provider receives sandbox tool output.
+- [x] **Step 2: Run test to verify it fails** — `pytest tests/test_cli.py -q` fails with unexpected keyword `--sandbox-image`.
+- [x] **Step 3: Implement** — add `--sandbox-image`; when `args.allow_shell`, build `SandboxedWorkspaceTools(Path(workspace), policy, DockerSandbox(Path(workspace), SandboxConfig(image=args.sandbox_image)))`.
+- [x] **Step 4: Verify** — `pytest tests/test_cli.py -q` passes; `ruff`, `mypy` clean.
+- [x] **Step 5: Commit** — `feat: route CLI shell tools through Docker sandbox`
 
 ### Task 2: Improvement cycle orchestration
 
@@ -63,11 +63,11 @@
   - If accepted but approval missing/mismatch → `status="awaiting_approval"`, no write.
   - Deterministic `to_dict()`/`write(path)` with redacted/bounded data.
 
-- [ ] **Step 1: Write failing tests** — no-candidate path; rejected path; awaiting-approval path with fingerprint; promoted path writes loadable manifest; mismatched approval cannot write; deterministic export.
-- [ ] **Step 2: Run tests and confirm failure** — module missing.
-- [ ] **Step 3: Implement** `improvement.py`, script, exports, README/CHANGELOG.
-- [ ] **Step 4: Verify** — full suite, ruff, mypy.
-- [ ] **Step 5: Commit** — `feat: add approval-gated improvement cycle`
+- [x] **Step 1: Write failing tests** — no-candidate path; rejected path; awaiting-approval path with fingerprint; promoted path writes loadable manifest; mismatched approval cannot write; deterministic export.
+- [x] **Step 2: Run tests and confirm failure** — module missing.
+- [x] **Step 3: Implement** `improvement.py`, script, exports, README/CHANGELOG.
+- [x] **Step 4: Verify** — full suite, ruff, mypy.
+- [x] **Step 5: Commit** — `feat: add approval-gated improvement cycle`
 
 ### Task 3: Trajectory-to-memory candidate mining
 
@@ -78,8 +78,8 @@
 - Content derived only from failure keys/counts, never raw prompts/outputs; approved default False; deterministic IDs.
 - `MemoryStore` accepts explicit approval later; script exports candidates without writing memory.
 
-- [ ] Write failing tests for support filtering, deterministic output, no raw text leakage.
-- [ ] Implement module/script export; verify; commit `feat: mine approval-gated memory candidates`.
+- [x] Write failing tests for support filtering, deterministic output, no raw text leakage.
+- [x] Implement module/script export; verify; commit `feat: mine approval-gated memory candidates`.
 
 ### Task 4: Cost-aware provider budgets
 
@@ -90,8 +90,8 @@
 - `ProviderResponse` gains optional `input_tokens`/`output_tokens`; `OpenAICompatibleProvider` parses `prompt_tokens`/`completion_tokens`; `BoundedRuntime` accepts optional `max_cost_usd` + pricing, raises `RuntimeLimitError` before exceeding.
 - Unknown pricing keeps legacy token-only behavior (no silent cost assumptions).
 
-- [ ] Write failing tests for cost calculation/exhaustion/legacy behavior.
-- [ ] Implement; verify; commit `feat: add optional cost budgets to runtime`.
+- [x] Write failing tests for cost calculation/exhaustion/legacy behavior.
+- [x] Implement; verify; commit `feat: add optional cost budgets to runtime`.
 
 ### Task 5: Multi-agent provider role runner
 
@@ -101,8 +101,8 @@
 - `ProviderRoleRunner(provider, *, max_steps=4, max_tokens=1024, timeout_seconds=60).run(role, context) -> str` using `BoundedRuntime` and a role-specific system prompt; no tools/network.
 - Output bounded by workflow budget; secrets redacted; errors mapped to role failure.
 
-- [ ] Write failing tests for role prompt isolation, token budget enforcement, provider error redaction.
-- [ ] Implement; verify; commit `feat: add bounded provider role runner`.
+- [x] Write failing tests for role prompt isolation, token budget enforcement, provider error redaction.
+- [x] Implement; verify; commit `feat: add bounded provider role runner`.
 
 ### Task 6: Release evidence refresh + end-to-end verification
 
@@ -110,6 +110,6 @@
 
 **Interfaces:** CI runs `scripts/run_verified_task.py --help`, `scripts/build_repo_index.py --help`, benchmark gate, and execution example under injected local sandbox test.
 
-- [ ] Add CI smoke commands for new scripts.
-- [ ] Update release evidence to match exact CI steps.
-- [ ] Verify full suite + all smoke commands; commit `docs: refresh release evidence for agent loop`.
+- [x] Add CI smoke commands for new scripts.
+- [x] Update release evidence to match exact CI steps.
+- [x] Verify full suite + all smoke commands; commit `docs: refresh release evidence for agent loop`.
