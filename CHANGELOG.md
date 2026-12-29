@@ -56,6 +56,7 @@
 - Added tool-spec advertisement routing so `RoutingProvider` forwards advertised schemas to both cheap and strong providers.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
+- Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.
 
 ## 0.1.0-dev0
 

@@ -1,0 +1,11 @@
+--- a/listutil.py
++++ b/listutil.py
+@@ -1,2 +1,7 @@
+ def rotate(values, n):
+-    return values
++    if not values:
++        return []
++    n %= len(values)
++    if n == 0:
++        return list(values)
++    return list(values[-n:]) + list(values[:-n])
