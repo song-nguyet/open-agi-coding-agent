@@ -42,6 +42,7 @@
 - Added paired McNemar statistics (`wins`/`losses`/`ties`, exact p-value) and `require_significance`/`alpha` gating to `ABRunner`.
 - Added approval-gated `ImprovementCycle` orchestration, `scripts/run_improvement_cycle.py`, and sandboxed CLI `run --allow-shell` via Docker with `--sandbox-image`.
 - Added deterministic approval-gated memory candidate mining from failures and `--memory-output` in `scripts/mine_trajectories.py`.
+- Added optional cost budgets (`Pricing`, `RuntimeConfig.max_cost_usd`) and provider input/output token split reporting.
 
 ## 0.1.0-dev0
 

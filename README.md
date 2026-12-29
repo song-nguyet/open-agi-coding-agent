@@ -69,6 +69,7 @@ Task -> Planner -> Executor -> Verifier -> Evaluation
 - `DraftFixPipeline` connects issue input to `VerifiedCodingRunner`, produces a bounded unified diff from workspace checkpoints, and builds an offline draft PR preview with verification results and changed files on success (`scripts/run_fix_pipeline.py`); failed attempts leave the workspace restored and produce no preview.
 - `ImprovementCycle` orchestrates trajectory mining -> A/B experiment -> operator-approved promotion, returning `no_candidate`/`rejected`/`awaiting_approval`/`promoted` with deterministic reports (`scripts/run_improvement_cycle.py`).
 - `mine_memory_candidates` derives deterministic, unapproved memory candidates from failure clusters without raw prompts/outputs (`scripts/mine_trajectories.py --memory-output ...`).
+- `RuntimeConfig(pricing=Pricing(...), max_cost_usd=...)` enforces optional USD cost budgets using provider-reported input/output token splits; providers expose `input_tokens`/`output_tokens` without assuming prices.
 - `docs/strategy/super-agi-roadmap.md` documents the measurable path from harness to evaluation-driven, supervised self-improvement.
 - `COMPATIBILITY.md` documents API expectations and the evidence required before v1.0.
 
