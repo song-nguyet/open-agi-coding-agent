@@ -1,0 +1,123 @@
+import pytest
+
+from agi_coding_agent.models import Task
+from agi_coding_agent.provider import (
+    DryRunProvider,
+    ProviderError,
+    ProviderMessage,
+    ProviderResponse,
+    create_provider_from_env,
+)
+from agi_coding_agent.routing import FallbackProvider, RoutingProvider
+
+
+class FailingProvider:
+    def __init__(self, exc_type=ProviderError) -> None:
+        self.calls = 0
+        self.exc_type = exc_type
+
+    def complete(self, task, context):
+        self.calls += 1
+        raise self.exc_type("provider secret api_key=sk-secret failed")
+
+
+class StaticProvider:
+    def __init__(self, text: str, tokens: int = 3) -> None:
+        self.text = text
+        self.tokens = tokens
+        self.calls = 0
+        self.tasks: list[str] = []
+        self.contexts: list[str] = []
+
+    def complete(self, task, context):
+        self.calls += 1
+        self.tasks.append(task.prompt)
+        self.contexts.append(context)
+        return ProviderResponse(self.text, tokens_used=self.tokens, done=True)
+
+
+class ConversationProvider:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.calls = 0
+
+    def complete(self, task, context):
+        raise AssertionError("complete should not be called")
+
+    def complete_conversation(self, messages):
+        self.calls += 1
+        return ProviderResponse(self.text, tokens_used=2, done=True)
+
+
+def test_fallback_provider_uses_next_provider_on_failure() -> None:
+    first = FailingProvider()
+    second = StaticProvider("ok")
+    fallback = FallbackProvider((first, second))
+    response = fallback.complete(Task("prompt", "."), "ctx")
+    assert response.text == "ok"
+    assert first.calls == 1
+    assert second.calls == 1
+
+
+def test_fallback_provider_all_fail_reports_types_without_secrets() -> None:
+    fallback = FallbackProvider((FailingProvider(), FailingProvider(OSError)))
+    with pytest.raises(ProviderError) as exc_info:
+        fallback.complete(Task("prompt", "."), "")
+    text = str(exc_info.value)
+    assert "ProviderError" in text and "OSError" in text
+    assert "sk-secret" not in text
+    with pytest.raises(ValueError):
+        FallbackProvider(())
+
+
+def test_fallback_provider_supports_structured_conversations() -> None:
+    bad = FailingProvider()
+    good = ConversationProvider("conversation ok")
+    fallback = FallbackProvider((bad, good))
+    messages = (ProviderMessage("user", "hello"),)
+    response = fallback.complete_conversation(messages)
+    assert response.text == "conversation ok"
+    assert good.calls == 1
+
+
+def test_routing_provider_picks_by_context_length() -> None:
+    cheap = StaticProvider("cheap")
+    strong = StaticProvider("strong")
+    router = RoutingProvider(cheap, strong, threshold_chars=20)
+    assert router.complete(Task("hi", "."), "").text == "cheap"
+    assert cheap.calls == 1 and strong.calls == 0
+    assert router.complete(Task("x" * 30, "."), "").text == "strong"
+    assert strong.calls == 1
+    assert router.complete(Task("hi", "."), "y" * 30).text == "strong"
+    with pytest.raises(ValueError):
+        RoutingProvider(cheap, strong, threshold_chars=0)
+
+
+def test_factory_builds_fallback_chain_with_per_entry_models() -> None:
+    provider = create_provider_from_env(
+        "deepseek:deepseek-chat,openrouter:qwen/qwen-2.5-coder",
+        {
+            "DEEPSEEK_API_KEY": "dk",
+            "OPENROUTER_API_KEY": "ok",
+            "AGI_MODEL_NAME": "ignored-global",
+        },
+    )
+    assert isinstance(provider, FallbackProvider)
+    first, second = provider.providers
+    assert first.base_url == "https://api.deepseek.com/v1"
+    assert first.model == "deepseek-chat"
+    assert second.base_url == "https://openrouter.ai/api/v1"
+    assert second.model == "qwen/qwen-2.5-coder"
+    assert isinstance(
+        create_provider_from_env("none", {}),
+        DryRunProvider,
+    )
+
+
+def test_factory_supports_colon_in_model_for_local_provider() -> None:
+    provider = create_provider_from_env(
+        "ollama:llama3:8b",
+        {"AGI_MODEL_NAME": "ignored"},
+    )
+    # single provider chain element without comma returns concrete provider
+    assert provider.model == "llama3:8b"

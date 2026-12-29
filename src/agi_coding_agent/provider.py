@@ -633,7 +633,53 @@ def create_provider_from_env(
 ) -> ModelProvider:
     env = os.environ if environ is None else environ
     raw = (provider_name if provider_name is not None else env.get("AGI_MODEL_PROVIDER", "none"))
-    name = raw.strip().lower() or "none"
+    stripped = raw.strip()
+    if "," in stripped:
+        parts = [part.strip() for part in stripped.split(",") if part.strip()]
+        if not parts:
+            raise ValueError("provider chain must not be empty")
+        providers: list[ModelProvider] = []
+        for part in parts:
+            if ":" in part:
+                name_part, model_part = part.split(":", 1)
+                entry_env = dict(env)
+                entry_env["AGI_MODEL_NAME"] = model_part.strip()
+                providers.append(
+                    create_provider_from_env(
+                        name_part.strip(),
+                        entry_env,
+                        tools=tools,
+                        timeout_seconds=timeout_seconds,
+                        max_retries=max_retries,
+                    )
+                )
+            else:
+                providers.append(
+                    create_provider_from_env(
+                        part,
+                        env,
+                        tools=tools,
+                        timeout_seconds=timeout_seconds,
+                        max_retries=max_retries,
+                    )
+                )
+        if len(providers) == 1:
+            return providers[0]
+        from .routing import FallbackProvider
+
+        return FallbackProvider(tuple(providers))
+    if ":" in stripped and stripped.split(":", 1)[0].strip().lower() not in {"none", "dry-run"}:
+        name_part, model_part = stripped.split(":", 1)
+        entry_env = dict(env)
+        entry_env["AGI_MODEL_NAME"] = model_part.strip()
+        return create_provider_from_env(
+            name_part.strip(),
+            entry_env,
+            tools=tools,
+            timeout_seconds=timeout_seconds,
+            max_retries=max_retries,
+        )
+    name = stripped.lower() or "none"
     if name in {"none", "dry-run"}:
         return DryRunProvider()
     name = PROVIDER_ALIASES.get(name, name)

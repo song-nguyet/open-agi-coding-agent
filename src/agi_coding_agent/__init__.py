@@ -77,6 +77,7 @@ from .repository import FileContent, PatchTool, RepositoryReader, SearchHit
 from .research import ExperimentResult, ExperimentRunner, Strategy
 from .reviewer import DiffReviewer, ReviewDecision, ReviewerError
 from .roles import ProviderRoleRunner, RoleRunnerError
+from .routing import FallbackProvider, RoutingProvider
 from .runtime import BoundedRuntime, Pricing, RuntimeConfig
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools, SandboxResult
 from .self_improve import (
@@ -146,6 +147,7 @@ __all__ = [
     "ExperimentRunner",
     "FailureCluster",
     "FailureMiningReport",
+    "FallbackProvider",
     "FileContent",
     "FilePatch",
     "FixPipelineResult",
@@ -181,6 +183,7 @@ __all__ = [
     "ReviewDecision",
     "ReviewerError",
     "RoleRunnerError",
+    "RoutingProvider",
     "RuntimeConfig",
     "SampleOutcome",
     "SandboxConfig",

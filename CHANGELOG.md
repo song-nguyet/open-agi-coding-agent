@@ -54,6 +54,7 @@
 - Added operator-fingerprinted memory candidate approval and `scripts/approve_memory_candidate.py`.
 - Allowed memory-approval listing without a memory file and added validated optional `--expires-at` expiry support.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
+- Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 
 ## 0.1.0-dev0
 
