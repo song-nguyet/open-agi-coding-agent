@@ -24,6 +24,7 @@ from .github_draft import (
     preview_from_issue,
     submit_approved_draft,
 )
+from .improvement import ImprovementCycle, ImprovementCycleResult
 from .index import IndexedChunk, RepositoryIndex, RepositoryIndexError, SearchSnippet
 from .memory import MemoryRecord, MemoryStore, new_memory
 from .models import Task
@@ -119,6 +120,8 @@ __all__ = [
     "FileContent",
     "FixPipelineResult",
     "GeminiProvider",
+    "ImprovementCycle",
+    "ImprovementCycleResult",
     "IndexedChunk",
     "IssueInput",
     "MemoryRecord",

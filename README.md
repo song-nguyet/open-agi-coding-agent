@@ -67,6 +67,7 @@ Task -> Planner -> Executor -> Verifier -> Evaluation
 - `ContextAssembler` builds deterministic, bounded context from approved memory, declarative skill manifests, a workspace file map, and optional indexed code snippets, marked as untrusted data; `VerifiedCodingRunner(context_provider=...)` injects it per attempt (`run_verified_task.py --memory-file ... --build-index/--index-file ...`).
 - `RepositoryIndex` builds deterministic chunked lexical indexes with redacted snippets, bounded files/chunks, TF-IDF-style ranking, validated JSON save/load, and safe relative paths (`scripts/build_repo_index.py`).
 - `DraftFixPipeline` connects issue input to `VerifiedCodingRunner`, produces a bounded unified diff from workspace checkpoints, and builds an offline draft PR preview with verification results and changed files on success (`scripts/run_fix_pipeline.py`); failed attempts leave the workspace restored and produce no preview.
+- `ImprovementCycle` orchestrates trajectory mining -> A/B experiment -> operator-approved promotion, returning `no_candidate`/`rejected`/`awaiting_approval`/`promoted` with deterministic reports (`scripts/run_improvement_cycle.py`).
 - `docs/strategy/super-agi-roadmap.md` documents the measurable path from harness to evaluation-driven, supervised self-improvement.
 - `COMPATIBILITY.md` documents API expectations and the evidence required before v1.0.
 
