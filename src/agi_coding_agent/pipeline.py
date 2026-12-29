@@ -12,6 +12,7 @@ from .execution import SandboxFactory
 from .github_draft import DraftPreview, IssueInput, preview_from_issue
 from .policy import Policy
 from .provider import ModelProvider
+from .reviewer import DiffReviewer, ReviewDecision
 from .verified_runner import VerifiedCodingRunner, VerifiedRunResult, VerifyCommand
 
 MAX_PATCH_IN_BODY = 4_000
@@ -25,6 +26,7 @@ class FixPipelineResult:
     preview: DraftPreview | None
     diff: str
     changed_files: tuple[tuple[str, str], ...]
+    review: ReviewDecision | None = None
 
     def to_dict(self) -> dict[str, Any]:
         preview: dict[str, Any] | None = None
@@ -45,6 +47,7 @@ class FixPipelineResult:
             "preview": preview,
             "diff": self.diff,
             "changed_files": [list(item) for item in self.changed_files],
+            "review": self.review.to_dict() if self.review is not None else None,
         }
 
     def write(self, path: Path) -> None:
@@ -76,8 +79,10 @@ class DraftFixPipeline:
         restore_on_failure: bool = True,
         sandbox_factory: SandboxFactory | None = None,
         context_provider: Callable[[str], str] | None = None,
+        reviewer: DiffReviewer | None = None,
     ) -> None:
         self.issue = issue
+        self.reviewer = reviewer
         self._base_preview = preview_from_issue(issue, head, base)
         self.runner = VerifiedCodingRunner(
             workspace=workspace,
@@ -107,9 +112,19 @@ class DraftFixPipeline:
         if verified.status != "passed":
             return FixPipelineResult(1, "failed", verified, None, "", changed_files)
         patch = self.runner.checkpoints.patch(checkpoint.checkpoint_id)
+        review = None
+        if self.reviewer is not None:
+            review = self.reviewer.review(
+                f"{self.issue.title}\n\n{self.issue.body}", patch, changed_files
+            )
+            if not review.approved:
+                self.runner.checkpoints.restore(checkpoint.checkpoint_id)
+                return FixPipelineResult(
+                    1, "failed", verified, None, patch, changed_files, review
+                )
         body = self._build_body(verified, changed_files, patch)
         preview = replace(self._base_preview, body=body)
-        return FixPipelineResult(1, "passed", verified, preview, patch, changed_files)
+        return FixPipelineResult(1, "passed", verified, preview, patch, changed_files, review)
 
     def _build_body(
         self,

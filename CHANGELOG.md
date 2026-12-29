@@ -48,6 +48,8 @@
 - Bounded structured provider conversation history by `RuntimeConfig.max_context_chars`, trimming older messages and long tool observations while preserving the initial task prompt.
 - Added `ProviderRoleRunner` for bounded provider-backed `SequentialWorkflow` roles.
 - Added `BestOfNRunner` independent verified sampling with deterministic reports and `scripts/run_best_of_n.py`.
+- Added bounded runtime context windows (`max_context_chars`), cost reporting in `AgentResult`/CLI/`result_to_dict`, CLI pricing/cost flags, and Docker integration tests.
+- Added fail-closed redacted `DiffReviewer` gate and optional `DraftFixPipeline(reviewer=...)` rollback on rejected review.
 
 ## 0.1.0-dev0
 
