@@ -28,6 +28,13 @@ from .github_draft import (
 from .improvement import ImprovementCycle, ImprovementCycleResult
 from .index import IndexedChunk, RepositoryIndex, RepositoryIndexError, SearchSnippet
 from .memory import MemoryRecord, MemoryStore, new_memory
+from .memory_approval import (
+    MemoryApproval,
+    MemoryApprovalError,
+    approve_memory_candidate,
+    load_memory_candidates,
+    memory_candidate_fingerprint,
+)
 from .memory_mining import (
     MemoryCandidate,
     MemoryMiningError,
@@ -137,6 +144,8 @@ __all__ = [
     "ImprovementCycleResult",
     "IndexedChunk",
     "IssueInput",
+    "MemoryApproval",
+    "MemoryApprovalError",
     "MemoryCandidate",
     "MemoryMiningError",
     "MemoryRecord",
@@ -186,12 +195,15 @@ __all__ = [
     "WorkspaceCheckpoint",
     "__version__",
     "acceptance_coverage",
+    "approve_memory_candidate",
     "compare_runs",
     "create_provider_from_env",
     "create_record",
     "export_memory_candidates",
     "load_execution_tasks",
+    "load_memory_candidates",
     "mcnemar_exact_p",
+    "memory_candidate_fingerprint",
     "mine_failures",
     "mine_memory_candidates",
     "new_memory",
