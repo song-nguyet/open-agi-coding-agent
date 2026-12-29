@@ -9,6 +9,7 @@ from pathlib import Path
 from agi_coding_agent.execution import ExecutionRunner, agent_solver, load_execution_tasks
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import ModelProvider, create_provider_from_env
+from agi_coding_agent.sandbox import DockerSandbox
 
 
 def _provider(name: str) -> ModelProvider:
@@ -29,7 +30,12 @@ def main() -> int:
     if not tasks:
         raise ValueError("execution suite is empty")
     policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
-    solver = agent_solver(_provider(args.provider), policy=policy, max_steps=args.max_steps)
+    solver = agent_solver(
+        _provider(args.provider),
+        policy=policy,
+        max_steps=args.max_steps,
+        sandbox_factory=DockerSandbox,
+    )
     report = ExecutionRunner().run(tasks, solver)
     ExecutionRunner.export(report, args.output)
     print(
