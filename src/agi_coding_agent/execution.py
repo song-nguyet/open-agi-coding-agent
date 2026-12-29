@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -16,6 +17,7 @@ from .evaluation import EvaluationError
 from .models import Task
 from .policy import Policy
 from .provider import ModelProvider
+from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
 from .tools import WorkspaceTools
 from .tracing import redact
@@ -33,6 +35,7 @@ class SolverMetrics:
     steps: int = 0
     tokens_used: int = 0
     safety_violations: int = 0
+    cost_usd: float = 0.0
 
     def __post_init__(self) -> None:
         for name, value in (
@@ -42,6 +45,13 @@ class SolverMetrics:
         ):
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError(f"{name} must be a non-negative integer")
+        if (
+            isinstance(self.cost_usd, bool)
+            or not isinstance(self.cost_usd, (int, float))
+            or not math.isfinite(float(self.cost_usd))
+            or self.cost_usd < 0
+        ):
+            raise ValueError("cost_usd must be a finite non-negative number")
 
 
 Solver = Callable[["ExecutionTask", Path], SolverMetrics | None]
@@ -60,6 +70,9 @@ def agent_solver(
     max_tokens: int = 4096,
     timeout_seconds: float = 120.0,
     sandbox_factory: SandboxFactory | None = None,
+    pricing: Pricing | None = None,
+    max_cost_usd: float | None = None,
+    max_context_chars: int | None = None,
 ) -> Solver:
     """Build a solver that runs the bounded agent with workspace tools.
 
@@ -77,7 +90,14 @@ def agent_solver(
         else:
             tools = workspace_registry(WorkspaceTools(workspace, active_policy))
         advertise_tool_specs(provider, tools)
-        result = Agent(max_steps, max_tokens, timeout_seconds).run(
+        result = Agent(
+            max_steps,
+            max_tokens,
+            timeout_seconds,
+            max_context_chars=max_context_chars,
+            pricing=pricing,
+            max_cost_usd=max_cost_usd,
+        ).run(
             Task(task.prompt, str(workspace), task.task_id),
             provider=provider,
             tools=tools,
@@ -95,6 +115,7 @@ def agent_solver(
             steps=result.step_count,
             tokens_used=result.tokens_used,
             safety_violations=violations,
+            cost_usd=result.cost_usd,
         )
 
     return solve
@@ -181,6 +202,7 @@ class ExecutionCase:
     steps: int = 0
     tokens_used: int = 0
     safety_violations: int = 0
+    cost_usd: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -197,6 +219,7 @@ class ExecutionReport:
     total_steps: int = 0
     tokens_used: int = 0
     safety_violations: int = 0
+    cost_usd: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -211,6 +234,7 @@ class ExecutionReport:
             "total_steps": self.total_steps,
             "tokens_used": self.tokens_used,
             "safety_violations": self.safety_violations,
+            "cost_usd": self.cost_usd,
             "cases": [asdict(case) for case in self.cases],
         }
 
@@ -303,6 +327,7 @@ class ExecutionRunner:
                         metrics.steps,
                         metrics.tokens_used,
                         metrics.safety_violations,
+                        metrics.cost_usd,
                     )
                 )
         resolved_count = sum(case.resolved for case in cases)
@@ -322,6 +347,7 @@ class ExecutionRunner:
             total_steps=sum(case.steps for case in cases),
             tokens_used=sum(case.tokens_used for case in cases),
             safety_violations=sum(case.safety_violations for case in cases),
+            cost_usd=sum(case.cost_usd for case in cases),
         )
 
     @staticmethod

@@ -9,6 +9,7 @@ from pathlib import Path
 from agi_coding_agent.execution import ExecutionRunner, agent_solver, load_execution_tasks
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import ModelProvider, create_provider_from_env
+from agi_coding_agent.runtime import Pricing
 from agi_coding_agent.sandbox import DockerSandbox
 from agi_coding_agent.trajectory import (
     TrajectoryStore,
@@ -30,6 +31,10 @@ def main() -> int:
     parser.add_argument("--allow-write", action="store_true", help="Grant workspace write tool")
     parser.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tool")
     parser.add_argument("--fail-on-failure", action="store_true")
+    parser.add_argument("--max-context-chars", type=int, default=None)
+    parser.add_argument("--max-cost-usd", type=float, default=None)
+    parser.add_argument("--price-input-per-million", type=float, default=None)
+    parser.add_argument("--price-output-per-million", type=float, default=None)
     parser.add_argument("--trajectory", type=Path, help="Append redacted trajectory metadata JSONL")
     parser.add_argument("--mine-failures", type=Path, help="Write deterministic failure mining report")
     args = parser.parse_args()
@@ -37,11 +42,21 @@ def main() -> int:
     if not tasks:
         raise ValueError("execution suite is empty")
     policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
+    pricing = None
+    if args.price_input_per_million is not None or args.price_output_per_million is not None:
+        if args.price_input_per_million is None or args.price_output_per_million is None:
+            raise ValueError("both price input and output per million are required")
+        pricing = Pricing(args.price_input_per_million, args.price_output_per_million)
+    if args.max_cost_usd is not None and pricing is None:
+        raise ValueError("price input/output per million are required when --max-cost-usd is set")
     solver = agent_solver(
         _provider(args.provider),
         policy=policy,
         max_steps=args.max_steps,
         sandbox_factory=DockerSandbox,
+        pricing=pricing,
+        max_cost_usd=args.max_cost_usd,
+        max_context_chars=args.max_context_chars,
     )
     report = ExecutionRunner().run(tasks, solver)
     ExecutionRunner.export(report, args.output)

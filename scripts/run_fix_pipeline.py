@@ -14,6 +14,7 @@ from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.pipeline import DraftFixPipeline
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
+from agi_coding_agent.reviewer import DiffReviewer
 from agi_coding_agent.verified_runner import VerifyCommand
 
 CHECKS: dict[str, tuple[str, ...]] = {
@@ -39,6 +40,8 @@ def main() -> int:
     parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
+    parser.add_argument("--review-provider", default=None, help="Optional provider for a diff review gate")
+    parser.add_argument("--review-model", default=None)
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
@@ -56,6 +59,12 @@ def main() -> int:
             repository_index=repository_index,
         )
         context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
+    reviewer = None
+    if args.review_provider is not None:
+        review_env = dict(os.environ)
+        if args.review_model:
+            review_env["AGI_MODEL_NAME"] = args.review_model
+        reviewer = DiffReviewer(create_provider_from_env(args.review_provider, review_env))
     with tempfile.TemporaryDirectory(prefix="agi-pipeline-checkpoints-") as temporary:
         try:
             pipeline = DraftFixPipeline(
@@ -69,15 +78,19 @@ def main() -> int:
                 base=args.base,
                 max_attempts=args.max_attempts,
                 context_provider=context_provider,
+                reviewer=reviewer,
             )
             result = pipeline.run()
         except ValueError as exc:
             raise SystemExit(f"error: {exc}") from exc
     result.write(args.output)
     fingerprint = result.preview.fingerprint() if result.preview is not None else None
+    review = getattr(result, "review", None)
+    review_verdict = review.verdict if review is not None else "none"
     print(
         f"status={result.status} attempts={len(result.verified.attempts)} "
-        f"changed={len(result.changed_files)} preview={fingerprint} report={args.output}"
+        f"changed={len(result.changed_files)} review={review_verdict} "
+        f"preview={fingerprint} report={args.output}"
     )
     return 0 if result.status == "passed" else 1
 

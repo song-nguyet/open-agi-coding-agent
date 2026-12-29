@@ -50,6 +50,7 @@
 - Added `BestOfNRunner` independent verified sampling with deterministic reports and `scripts/run_best_of_n.py`.
 - Added bounded runtime context windows (`max_context_chars`), cost reporting in `AgentResult`/CLI/`result_to_dict`, CLI pricing/cost flags, and Docker integration tests.
 - Added fail-closed redacted `DiffReviewer` gate and optional `DraftFixPipeline(reviewer=...)` rollback on rejected review.
+- Added cost propagation through `agent_solver`/`SolverMetrics`/execution reports/trajectory metadata, pricing flags in execution eval and reviewer flags in fix pipeline script.
 
 ## 0.1.0-dev0
 

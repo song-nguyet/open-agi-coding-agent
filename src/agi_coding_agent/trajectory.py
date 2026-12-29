@@ -333,6 +333,7 @@ def records_from_execution_report(
         metadata = {
             "checks": str(len(case.checks)),
             "safety_violations": str(case.safety_violations),
+            "cost_usd": f"{case.cost_usd:.6f}",
         }
         if case.regressed is not None:
             metadata["regressed"] = "true" if case.regressed else "false"
