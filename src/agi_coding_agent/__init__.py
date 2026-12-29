@@ -59,6 +59,7 @@ from .self_improve import (
     ExperimentError,
     PromotionApproval,
     PromotionCandidate,
+    mcnemar_exact_p,
     promote_skill,
     promotion_fingerprint,
 )
@@ -165,6 +166,7 @@ __all__ = [
     "create_provider_from_env",
     "create_record",
     "load_execution_tasks",
+    "mcnemar_exact_p",
     "mine_failures",
     "new_memory",
     "preview_from_issue",
