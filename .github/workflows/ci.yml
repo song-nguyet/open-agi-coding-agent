@@ -30,6 +30,15 @@ jobs:
         run: |
           python -m agi_coding_agent --help
           python -m agi_coding_agent --version
+          python -m agi_coding_agent plan "CI smoke" --json
+          python -m agi_coding_agent run "CI smoke" --json
           python -m agi_coding_agent draft-preview owner/repo 1 "CI smoke" agent/ci --body "offline"
       - name: Planning benchmark smoke test
-        run: python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing --output build/benchmark-report.json
+        run: python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing --fail-on-failure --output build/benchmark-report.json
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-report-py${{ matrix.python-version }}
+          path: build/benchmark-report.json
+          if-no-files-found: error

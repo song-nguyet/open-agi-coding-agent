@@ -16,6 +16,11 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("build/benchmark-report.json"))
     parser.add_argument("--json", action="store_true", help="Print the JSON report to stdout")
     parser.add_argument("--no-timing", action="store_true", help="Omit timing for byte-stable comparisons")
+    parser.add_argument(
+        "--fail-on-failure",
+        action="store_true",
+        help="Exit non-zero when any benchmark case fails (report is still exported)",
+    )
     args = parser.parse_args()
     tasks = load_tasks(args.suite)
     report = BenchmarkRunner().run(tasks, args.workspace.resolve())
@@ -24,6 +29,8 @@ def main() -> int:
         print(args.output.read_text(encoding="utf-8"), end="")
     else:
         print(f"mode={report.evaluation_mode} tasks={report.total} pass_rate={report.pass_rate:.3f} report={args.output}")
+    if args.fail_on_failure and report.failed > 0:
+        return 1
     return 0
 
 

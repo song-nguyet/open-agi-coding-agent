@@ -49,9 +49,18 @@ def test_draft_contract_rejects_mutated_payload_and_non_draft() -> None:
     assert transport.calls == 0
 
 
-def test_draft_contract_rejects_unsafe_refs() -> None:
+@pytest.mark.parametrize(
+    "head",
+    ("../escape", "agent//bad", "/foo", "foo/", ".foo", "agent/.hidden", "foo.lock", "agent/foo.lock", "-foo", "foo.", "@", "foo..bar"),
+)
+def test_draft_contract_rejects_unsafe_refs(head: str) -> None:
     issue = IssueInput("example/repo", 1, "Fix", "body")
     with pytest.raises(ValueError):
-        preview_from_issue(issue, "../escape")
+        preview_from_issue(issue, head)
+
+
+@pytest.mark.parametrize("repository", ("example", "a/b/c", " owner/repo", "owner/repo ", "owner/", "/repo", ".owner/repo"))
+def test_draft_contract_rejects_invalid_repository(repository: str) -> None:
+    issue = IssueInput(repository, 1, "Fix", "body")
     with pytest.raises(ValueError):
-        preview_from_issue(issue, "agent//bad")
+        preview_from_issue(issue, "agent/fix")
