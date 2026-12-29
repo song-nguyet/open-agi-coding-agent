@@ -59,6 +59,7 @@ from .provider import (
 )
 from .repository import FileContent, PatchTool, RepositoryReader, SearchHit
 from .research import ExperimentResult, ExperimentRunner, Strategy
+from .reviewer import DiffReviewer, ReviewDecision, ReviewerError
 from .roles import ProviderRoleRunner, RoleRunnerError
 from .runtime import BoundedRuntime, Pricing, RuntimeConfig
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools, SandboxResult
@@ -114,6 +115,7 @@ __all__ = [
     "ContextAssembler",
     "ContextPacket",
     "ConversationProvider",
+    "DiffReviewer",
     "DockerSandbox",
     "DraftFixPipeline",
     "DraftPreview",
@@ -153,6 +155,8 @@ __all__ = [
     "RepositoryIndex",
     "RepositoryIndexError",
     "RepositoryReader",
+    "ReviewDecision",
+    "ReviewerError",
     "RoleRunnerError",
     "RuntimeConfig",
     "SampleOutcome",

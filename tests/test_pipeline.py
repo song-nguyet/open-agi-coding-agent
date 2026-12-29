@@ -120,6 +120,59 @@ def test_pipeline_failure_restores_workspace_and_has_no_preview(tmp_path: Path) 
     assert result.diff == ""
 
 
+class StaticProvider:
+    def __init__(self, response: str) -> None:
+        self.response = response
+
+    def complete(self, task, context):
+        del task, context
+        return ProviderResponse(self.response, tokens_used=1, done=True)
+
+
+def test_pipeline_reviewer_approval_keeps_preview_and_rejection_restores(tmp_path: Path) -> None:
+    from agi_coding_agent.reviewer import DiffReviewer
+
+    ws = _setup(tmp_path)
+    approved = DraftFixPipeline(
+        workspace=ws,
+        provider=FixProvider(),
+        policy=_policy(),
+        checkpoints_dir=tmp_path / "cp1",
+        verify_commands=[
+            VerifyCommand("calc", ("python", "-c", "from calc import add; assert add(2, 3) == 5"))
+        ],
+        issue=IssueInput("example/repo", 1, "Fix add", "body"),
+        head="agent/fix-add",
+        sandbox_factory=LocalSandbox,
+        reviewer=DiffReviewer(StaticProvider("APPROVE: looks good")),
+    ).run()
+    assert approved.status == "passed"
+    assert approved.review is not None and approved.review.approved is True
+    assert approved.preview is not None
+
+    ws2 = tmp_path / "ws2"
+    ws2.mkdir()
+    (ws2 / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+    rejected = DraftFixPipeline(
+        workspace=ws2,
+        provider=FixProvider(),
+        policy=_policy(),
+        checkpoints_dir=tmp_path / "cp2",
+        verify_commands=[
+            VerifyCommand("calc", ("python", "-c", "from calc import add; assert add(2, 3) == 5"))
+        ],
+        issue=IssueInput("example/repo", 1, "Fix add", "body"),
+        head="agent/fix-add",
+        sandbox_factory=LocalSandbox,
+        reviewer=DiffReviewer(StaticProvider("REQUEST_CHANGES: add a test")),
+    ).run()
+    assert rejected.status == "failed"
+    assert rejected.preview is None
+    assert rejected.review is not None and rejected.review.approved is False
+    assert rejected.review.summary == "add a test"
+    assert (ws2 / "calc.py").read_text(encoding="utf-8") == "def add(a, b):\n    return a - b\n"
+
+
 def test_pipeline_validates_refs_before_running(tmp_path: Path) -> None:
     ws = _setup(tmp_path)
     with pytest.raises(ValueError):
