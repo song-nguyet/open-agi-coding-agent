@@ -34,6 +34,7 @@ from .multi_agent import (
     acceptance_coverage,
     compare_runs,
 )
+from .pipeline import DraftFixPipeline, FixPipelineResult
 from .provider import (
     PROVIDER_PRESETS,
     AnthropicProvider,
@@ -98,6 +99,7 @@ __all__ = [
     "ContextAssembler",
     "ContextPacket",
     "DockerSandbox",
+    "DraftFixPipeline",
     "DraftPreview",
     "DryRunProvider",
     "ExecutionCase",
@@ -111,6 +113,7 @@ __all__ = [
     "FailureCluster",
     "FailureMiningReport",
     "FileContent",
+    "FixPipelineResult",
     "GeminiProvider",
     "IndexedChunk",
     "IssueInput",

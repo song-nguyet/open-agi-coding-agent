@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import os
@@ -157,6 +158,36 @@ class WorkspaceCheckpoint:
             + [("removed", path) for path in removed]
             + [("added", path) for path in added]
         )
+
+    def patch(self, checkpoint_id: str, *, max_chars: int = 20_000) -> str:
+        if max_chars < 1:
+            raise CheckpointError("max_chars must be positive")
+        saved = self._load(checkpoint_id)
+        files_dir = self.store_dir / checkpoint_id / "files"
+        current = {relative: path for relative, path in self._iter_current()}
+        pieces: list[str] = []
+        for relative in sorted(set(saved) | set(current)):
+            old_bytes = (files_dir / relative).read_bytes() if relative in saved else b""
+            new_bytes = current[relative].read_bytes() if relative in current else b""
+            if old_bytes == new_bytes:
+                continue
+            old_text = old_bytes.decode("utf-8", errors="replace")
+            new_text = new_bytes.decode("utf-8", errors="replace")
+            diff = difflib.unified_diff(
+                old_text.splitlines(keepends=True),
+                new_text.splitlines(keepends=True),
+                fromfile=f"a/{relative}" if relative in saved else "/dev/null",
+                tofile=f"b/{relative}" if relative in current else "/dev/null",
+            )
+            piece = "".join(diff)
+            if piece:
+                pieces.append(piece if piece.endswith("\n") else piece + "\n")
+        text = "".join(pieces)
+        if len(text) <= max_chars:
+            return text
+        marker = "\n... diff truncated ...\n"
+        keep = max(0, max_chars - len(marker))
+        return text[:keep] + marker[: max_chars - keep]
 
     def restore(self, checkpoint_id: str) -> None:
         saved = self._load(checkpoint_id)

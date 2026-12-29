@@ -33,6 +33,7 @@
 - Added `WorkspaceCheckpoint` (snapshot/diff/restore with cache cleanup) and `VerifiedCodingRunner` (bounded retry with verification feedback and rollback on failure), plus `scripts/run_verified_task.py`.
 - Added `ContextAssembler`/`ContextPacket` for deterministic bounded context from approved memory, skills, and workspace map; integrated via `VerifiedCodingRunner(context_provider=...)` and `--memory-file`.
 - Added deterministic `RepositoryIndex` (chunked lexical search, redacted snippets, validated JSON persistence), context snippet retrieval, `--build-index`/`--index-file`, and `scripts/build_repo_index.py`.
+- Added bounded unified diff generation in checkpoints and `DraftFixPipeline` (issue -> verified fix -> offline draft PR preview with verification summary, changed files, and diff), plus `scripts/run_fix_pipeline.py`.
 
 ## 0.1.0-dev0
 

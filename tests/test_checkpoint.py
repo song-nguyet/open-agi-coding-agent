@@ -76,3 +76,27 @@ def test_checkpoint_create_is_repeatable_and_manifest_validated(tmp_path: Path) 
     assert first.manifest_path.exists()
     with pytest.raises(CheckpointError):
         cp.diff("does-not-exist")
+
+
+def test_checkpoint_patch_is_bounded_and_includes_added_removed(tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\ntwo\n", encoding="utf-8")
+    (workspace / "gone.txt").write_text("bye\n", encoding="utf-8")
+    cp = WorkspaceCheckpoint(workspace, tmp_path / "cp")
+    manifest = cp.create()
+    (workspace / "a.txt").write_text("one\nchanged\n", encoding="utf-8")
+    (workspace / "gone.txt").unlink()
+    (workspace / "new.txt").write_text("hello\n", encoding="utf-8")
+    patch = cp.patch(manifest.checkpoint_id)
+    assert "--- a/a.txt" in patch
+    assert "+++ b/a.txt" in patch
+    assert "-two" in patch
+    assert "+changed" in patch
+    assert "--- a/gone.txt" in patch
+    assert "+++ b/new.txt" in patch
+    assert "+hello" in patch
+    small = cp.patch(manifest.checkpoint_id, max_chars=20)
+    assert len(small) <= 40
+    with pytest.raises(CheckpointError):
+        cp.patch(manifest.checkpoint_id, max_chars=0)
