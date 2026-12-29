@@ -26,11 +26,18 @@ class LocalSandbox:
         return SandboxResult(completed.returncode, completed.stdout + completed.stderr, False)
 
 
-def _make_task(base: Path, task_id: str = "fix-add") -> Path:
+def _make_task(
+    base: Path,
+    task_id: str = "fix-add",
+    baseline_tests: list[list[str]] | None = None,
+) -> Path:
     task_dir = base / task_id
     fixture = task_dir / "fixture"
     fixture.mkdir(parents=True)
-    (fixture / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+    (fixture / "calc.py").write_text(
+        "def add(a, b):\n    return a - b\n\ndef sub(a, b):\n    return a - b\n",
+        encoding="utf-8",
+    )
     hidden = task_dir / "hidden"
     hidden.mkdir()
     (hidden / "test_hidden.py").write_text(
@@ -42,6 +49,8 @@ def _make_task(base: Path, task_id: str = "fix-add") -> Path:
         "prompt": "Fix the add function and run the hidden tests",
         "hidden_tests": [["python", "-c", "import calc; assert calc.add(2, 3) == 5"]],
     }
+    if baseline_tests is not None:
+        payload["baseline_tests"] = baseline_tests
     (task_dir / "task.json").write_text(json.dumps(payload), encoding="utf-8")
     return task_dir
 
@@ -145,3 +154,87 @@ def test_execution_export_is_deterministic(tmp_path: Path) -> None:
     assert payload["schema_version"] == 1
     assert payload["evaluation_mode"] == "execution"
     assert payload["total"] == 1
+    assert payload["regressions"] == 0
+    assert payload["regression_rate"] is None
+    assert payload["cases"][0]["regressed"] is None
+
+
+def _make_baseline_task(base: Path) -> None:
+    task_dir = base / "fix-and-keep"
+    fixture = task_dir / "fixture"
+    fixture.mkdir(parents=True)
+    (fixture / "calc.py").write_text(
+        "def add(a, b):\n    return a - b\n\ndef sub(a, b):\n    return a - b\n",
+        encoding="utf-8",
+    )
+    payload = {
+        "task_id": "fix-and-keep",
+        "prompt": "Fix add without breaking subtract",
+        "baseline_tests": [["python", "-c", "from calc import sub; assert sub(5, 2) == 3"]],
+        "hidden_tests": [["python", "-c", "from calc import add; assert add(2, 3) == 5"]],
+    }
+    (task_dir / "task.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_execution_tracks_baseline_regressions(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionRunner, load_execution_tasks
+
+    _make_baseline_task(tmp_path)
+    tasks = load_execution_tasks(tmp_path)
+    assert tasks[0].baseline_tests == (
+        ("python", "-c", "from calc import sub; assert sub(5, 2) == 3"),
+    )
+
+    def fix_and_preserve(task, workspace: Path) -> None:
+        del task
+        (workspace / "calc.py").write_text(
+            "def add(a, b):\n    return a + b\n\ndef sub(a, b):\n    return a - b\n",
+            encoding="utf-8",
+        )
+
+    report = ExecutionRunner(LocalSandbox).run(tasks, fix_and_preserve)
+    assert report.resolved == 1
+    assert report.regressions == 0
+    assert report.regression_rate == 0.0
+    assert [check.name for check in report.cases[0].checks] == ["baseline-1", "hidden-1"]
+    assert all(check.passed for check in report.cases[0].checks)
+    assert report.cases[0].regressed is False
+
+
+def test_execution_fails_resolved_when_baseline_regresses(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionRunner, load_execution_tasks
+
+    _make_baseline_task(tmp_path)
+    tasks = load_execution_tasks(tmp_path)
+
+    def fix_but_regress(task, workspace: Path) -> None:
+        del task
+        (workspace / "calc.py").write_text(
+            "def add(a, b):\n    return a + b\n\ndef sub(a, b):\n    return a * b\n",
+            encoding="utf-8",
+        )
+
+    report = ExecutionRunner(LocalSandbox).run(tasks, fix_but_regress)
+    assert report.resolved == 0
+    assert report.regressions == 1
+    assert report.regression_rate == 1.0
+    assert report.cases[0].regressed is True
+    assert report.cases[0].checks[0].name == "baseline-1"
+    assert report.cases[0].checks[0].passed is False
+    assert report.cases[0].checks[1].passed is True
+
+
+def test_execution_validates_baseline_tests(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import load_execution_tasks
+
+    _make_baseline_task(tmp_path)
+    task_file = tmp_path / "fix-and-keep" / "task.json"
+    payload = json.loads(task_file.read_text(encoding="utf-8"))
+    payload["baseline_tests"] = []
+    task_file.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_execution_tasks(tmp_path)
+    payload["baseline_tests"] = [["python", ""]]
+    task_file.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_execution_tasks(tmp_path)

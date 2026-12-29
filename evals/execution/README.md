@@ -16,10 +16,16 @@ Implemented layout (`src/agi_coding_agent/execution.py`):
 
 ```text
 task-dir/
-  task.json        # {"task_id", "prompt", "hidden_tests": [["python", "-c", "..."]]}
+  task.json        # {"task_id", "prompt", "hidden_tests": [...], "baseline_tests": [...]}
   fixture/         # copied into a temporary workspace for the solver
   hidden/          # copied in only after the solver finishes
 ```
+
+`baseline_tests` is optional; when present, its argv checks run before hidden
+checks and must keep passing. Regressions make a case unresolved and are
+reported as `regressions` and `regression_rate` (`null` when no task has
+baseline checks). Hidden files are copied only after baseline checks run and
+before hidden checks execute.
 
 `ExecutionRunner` copies each fixture to a temporary workspace, runs the solver,
 copies hidden files in afterwards, and grades commands through an injected

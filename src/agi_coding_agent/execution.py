@@ -86,6 +86,23 @@ def _advertise_tools(provider: ModelProvider, tools: ToolRegistry) -> None:
         return
 
 
+def _parse_tests(raw_tests: object, label: str, *, optional: bool = False) -> tuple[tuple[str, ...], ...]:
+    if raw_tests is None and optional:
+        return ()
+    if not isinstance(raw_tests, list) or not raw_tests:
+        raise EvaluationError(f"{label} must be a non-empty list")
+    tests: list[tuple[str, ...]] = []
+    for item in raw_tests:
+        if (
+            not isinstance(item, list)
+            or not item
+            or not all(isinstance(part, str) and part for part in item)
+        ):
+            raise EvaluationError(f"each {label} entry must be a non-empty argv list of strings")
+        tests.append(tuple(item))
+    return tuple(tests)
+
+
 @dataclass(frozen=True)
 class ExecutionTask:
     task_id: str
@@ -93,33 +110,24 @@ class ExecutionTask:
     fixture: Path
     hidden_tests: tuple[tuple[str, ...], ...]
     hidden_files: Path | None = None
+    baseline_tests: tuple[tuple[str, ...], ...] = ()
 
     @classmethod
     def from_dict(cls, payload: dict[str, object], task_dir: Path) -> ExecutionTask:
         task_id = payload.get("task_id")
         prompt = payload.get("prompt")
-        raw_tests = payload.get("hidden_tests")
         if not isinstance(task_id, str) or not task_id.strip():
             raise EvaluationError("task_id must be a non-empty string")
         if not isinstance(prompt, str) or not prompt.strip():
             raise EvaluationError("prompt must be a non-empty string")
-        if not isinstance(raw_tests, list) or not raw_tests:
-            raise EvaluationError("hidden_tests must be a non-empty list")
-        tests: list[tuple[str, ...]] = []
-        for item in raw_tests:
-            if (
-                not isinstance(item, list)
-                or not item
-                or not all(isinstance(part, str) and part for part in item)
-            ):
-                raise EvaluationError("each hidden test must be a non-empty argv list of strings")
-            tests.append(tuple(item))
+        tests = _parse_tests(payload.get("hidden_tests"), "hidden_tests")
+        baseline_tests = _parse_tests(payload.get("baseline_tests"), "baseline_tests", optional=True)
         fixture = task_dir / "fixture"
         if not fixture.is_dir():
             raise EvaluationError("fixture directory is required")
         hidden_dir = task_dir / "hidden"
         hidden: Path | None = hidden_dir if hidden_dir.is_dir() else None
-        return cls(task_id.strip(), prompt, fixture, tuple(tests), hidden)
+        return cls(task_id.strip(), prompt, fixture, tests, hidden, baseline_tests)
 
 
 def load_execution_tasks(directory: Path) -> tuple[ExecutionTask, ...]:
@@ -155,6 +163,7 @@ class ExecutionCase:
     resolved: bool
     checks: tuple[ExecutionCheck, ...]
     failure_code: str | None = None
+    regressed: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -166,6 +175,8 @@ class ExecutionReport:
     failed: int
     resolve_rate: float | None
     cases: tuple[ExecutionCase, ...]
+    regressions: int = 0
+    regression_rate: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -175,6 +186,8 @@ class ExecutionReport:
             "resolved": self.resolved,
             "failed": self.failed,
             "resolve_rate": self.resolve_rate,
+            "regressions": self.regressions,
+            "regression_rate": self.regression_rate,
             "cases": [asdict(case) for case in self.cases],
         }
 
@@ -203,28 +216,41 @@ class ExecutionRunner:
                     failure_code = type(exc).__name__
                 checks: list[ExecutionCheck] = []
                 if failure_code is None:
-                    if task.hidden_files is not None:
-                        shutil.copytree(task.hidden_files, workspace, dirs_exist_ok=True)
                     sandbox = self.sandbox_factory(workspace)
-                    for index, argv in enumerate(task.hidden_tests, 1):
-                        try:
-                            result = sandbox.run(list(argv))
-                            check = ExecutionCheck(
-                                f"hidden-{index}",
-                                argv,
-                                result.returncode == 0 and not result.timed_out,
-                                result.returncode,
-                                result.timed_out,
-                                result.output[:MAX_CHECK_OUTPUT_CHARS],
-                            )
-                        except Exception as exc:  # noqa: BLE001 - record sandbox failure
-                            failure_code = type(exc).__name__
-                            check = ExecutionCheck(f"hidden-{index}", argv, False, None, False, "")
-                        checks.append(check)
+                    check_groups = (
+                        ("baseline", task.baseline_tests),
+                        ("hidden", task.hidden_tests),
+                    )
+                    for prefix, group in check_groups:
+                        if prefix == "hidden" and task.hidden_files is not None:
+                            shutil.copytree(task.hidden_files, workspace, dirs_exist_ok=True)
+                        for index, argv in enumerate(group, 1):
+                            try:
+                                result = sandbox.run(list(argv))
+                                check = ExecutionCheck(
+                                    f"{prefix}-{index}",
+                                    argv,
+                                    result.returncode == 0 and not result.timed_out,
+                                    result.returncode,
+                                    result.timed_out,
+                                    result.output[:MAX_CHECK_OUTPUT_CHARS],
+                                )
+                            except Exception as exc:  # noqa: BLE001 - record sandbox failure
+                                failure_code = type(exc).__name__
+                                check = ExecutionCheck(f"{prefix}-{index}", argv, False, None, False, "")
+                            checks.append(check)
                 resolved = failure_code is None and bool(checks) and all(c.passed for c in checks)
-                cases.append(ExecutionCase(task.task_id, resolved, tuple(checks), failure_code))
+                regressed: bool | None = None
+                if task.baseline_tests:
+                    baseline_checks = [check for check in checks if check.name.startswith("baseline-")]
+                    regressed = failure_code is not None or any(not check.passed for check in baseline_checks)
+                cases.append(
+                    ExecutionCase(task.task_id, resolved, tuple(checks), failure_code, regressed)
+                )
         resolved_count = sum(case.resolved for case in cases)
         total = len(cases)
+        regressions = sum(1 for case in cases if case.regressed is True)
+        baseline_cases = sum(1 for case in cases if case.regressed is not None)
         return ExecutionReport(
             schema_version=1,
             evaluation_mode="execution",
@@ -233,6 +259,8 @@ class ExecutionRunner:
             failed=total - resolved_count,
             resolve_rate=resolved_count / total,
             cases=tuple(cases),
+            regressions=regressions,
+            regression_rate=regressions / baseline_cases if baseline_cases else None,
         )
 
     @staticmethod
