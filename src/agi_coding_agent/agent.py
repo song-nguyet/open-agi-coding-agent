@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from .coding_tools import advertise_tool_specs
 from .models import AgentResult, Event, Task
 from .policy import Policy
 from .registry import ToolRegistry
@@ -58,9 +59,12 @@ class Agent:
     ) -> AgentResult:
         """Run provider turns under budgets with optional policy-checked tools."""
         try:
+            active_provider = provider or DryRunProvider()
+            if tools is not None:
+                advertise_tool_specs(active_provider, tools)
             runtime_result = BoundedRuntime(
                 RuntimeConfig(self.max_steps, self.max_tokens, self.timeout_seconds)
-            ).run(task, provider or DryRunProvider(), tools=tools, policy=policy)
+            ).run(task, active_provider, tools=tools, policy=policy)
             events = tuple(runtime_result.state.events)
             if sink is not None:
                 for event in events:

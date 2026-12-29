@@ -78,6 +78,32 @@ def test_agent_run_accepts_tools(workspace: Path) -> None:
     assert result.status == "completed"
 
 
+def test_agent_run_advertises_tool_specs_to_tool_aware_provider(workspace: Path) -> None:
+    class ToolAwareProvider:
+        def __init__(self) -> None:
+            self.tools: tuple[object, ...] = ()
+
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = ToolAwareProvider()
+    result = Agent(max_steps=4).run(
+        Task("Read a", str(workspace)),
+        provider=provider,
+        tools=workspace_registry(WorkspaceTools(workspace)),
+        policy=Policy(),
+    )
+    assert result.status == "completed"
+    assert [spec.name for spec in provider.tools] == [
+        "read_file",
+        "write_file",
+        "search_files",
+        "replace_in_file",
+        "run_shell",
+    ]
+
+
 def test_runtime_uses_structured_conversation_when_available(workspace: Path) -> None:
     from agi_coding_agent.provider import ProviderMessage
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from .policy import Policy
 from .registry import ToolRegistry, ToolSpec
@@ -16,6 +16,19 @@ MAX_SEARCH_OUTPUT_CHARS = 8_000
 
 class ToolArgumentError(ValueError):
     """Raised when a tool call has malformed arguments."""
+
+
+class _ToolAwareProvider(Protocol):
+    tools: tuple[ToolSpec, ...]
+
+
+def advertise_tool_specs(provider: object, registry: ToolRegistry) -> None:
+    if not hasattr(provider, "tools"):
+        return
+    try:
+        cast(_ToolAwareProvider, provider).tools = registry.specs()
+    except (AttributeError, TypeError):
+        return
 
 
 class WorkspaceToolset(Protocol):
