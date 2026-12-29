@@ -47,15 +47,26 @@ class PullRequestTransport(Protocol):
         ...
 
 
+_REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+_REF_PATTERN = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
+
+
+def _valid_ref(ref: str) -> bool:
+    if not _REF_PATTERN.fullmatch(ref):
+        return False
+    if ref in {".", "..", "@"} or ref.startswith(("-", "/", ".")) or ref.endswith(("/", ".", ".lock")):
+        return False
+    if ".." in ref or "//" in ref or "@{" in ref:
+        return False
+    return all(component and not component.startswith(".") for component in ref.split("/"))
+
+
 def preview_from_issue(issue: IssueInput, head: str, base: str = "main") -> DraftPreview:
-    if not issue.repository or not issue.repository.count("/") == 1:
+    if not _REPOSITORY_PATTERN.fullmatch(issue.repository):
         raise ValueError("repository must use owner/name format")
-    ref_pattern = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
     if issue.number < 1 or not head or not base or head == base:
         raise ValueError("issue number and distinct branch refs are required")
-    if not ref_pattern.fullmatch(head) or not ref_pattern.fullmatch(base) or any(
-        marker in ref for ref in (head, base) for marker in ("..", "//", "@{", " ")
-    ):
+    if not _valid_ref(head) or not _valid_ref(base):
         raise ValueError("branch refs contain unsupported characters")
     title = issue.title.strip()[:200]
     issue_ref = f"{issue.repository}#{issue.number}"

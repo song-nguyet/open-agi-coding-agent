@@ -13,6 +13,11 @@
   and approval-bound PyPI trusted-publishing release workflow.
 - Added release process, migration/rollback plan, and approval template under
   `docs/release/`.
+- Hardened benchmark CI gating (`--fail-on-failure` + artifact upload), evaluation payload validation, generator cleanup, and branch/repository ref validation.
+- Added Phase 0 execution foundation: OpenAI-compatible provider with tool-call parsing, bounded tool loop, Docker sandbox adapter, policy-bound workspace registry, CLI provider config, execution-eval scaffold, and Super AGI strategy roadmap.
+- Added `ExecutionRunner` and `ExecutionTask`: isolated fixture copy, hidden-test grading through an injected sandbox, per-task failure isolation, and deterministic execution reports.
+- Added `agent_solver`, an end-to-end example execution fixture, and `scripts/run_execution_eval.py` with `--fail-on-failure`.
+- Added multi-provider support: native Anthropic and Gemini adapters, OpenAI-compatible presets for 25+ providers/local runtimes, vendor API-key env fallbacks, Azure `api-key` auth, and `create_provider_from_env`.
 
 ## 0.1.0-dev0
 

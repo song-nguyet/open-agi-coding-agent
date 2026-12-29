@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .models import AgentResult, Event, Task
+from .policy import Policy
+from .registry import ToolRegistry
 
 __all__ = ["Agent", "AgentResult"]
 from .planner import make_plan
@@ -51,12 +53,14 @@ class Agent:
         task: Task,
         provider: ModelProvider | None = None,
         sink: EventSink | None = None,
+        tools: ToolRegistry | None = None,
+        policy: Policy | None = None,
     ) -> AgentResult:
-        """Run a provider turn under budgets; this method still has no tools."""
+        """Run provider turns under budgets with optional policy-checked tools."""
         try:
             runtime_result = BoundedRuntime(
                 RuntimeConfig(self.max_steps, self.max_tokens, self.timeout_seconds)
-            ).run(task, provider or DryRunProvider())
+            ).run(task, provider or DryRunProvider(), tools=tools, policy=policy)
             events = tuple(runtime_result.state.events)
             if sink is not None:
                 for event in events:

@@ -8,7 +8,12 @@ from time import monotonic
 from typing import Any
 
 from .models import Event, Task
+from .policy import Policy
 from .provider import DryRunProvider, ModelProvider, ProviderResponse
+from .registry import ToolRegistry
+from .tracing import redact
+
+MAX_OBSERVATION_CHARS = 8_000
 
 
 class RuntimeLimitError(RuntimeError):
@@ -47,7 +52,7 @@ class RuntimeResult:
 
 
 class BoundedRuntime:
-    """Execute provider turns without granting tools or external side effects."""
+    """Execute provider turns with optional policy-checked tool calls."""
 
     def __init__(self, config: RuntimeConfig | None = None) -> None:
         self.config = config or RuntimeConfig()
@@ -57,9 +62,12 @@ class BoundedRuntime:
         task: Task,
         provider: ModelProvider | None = None,
         cancel_event: ThreadEvent | None = None,
+        tools: ToolRegistry | None = None,
+        policy: Policy | None = None,
     ) -> RuntimeResult:
         provider = provider or DryRunProvider()
         cancel_event = cancel_event or ThreadEvent()
+        active_policy = policy or Policy()
         state = AgentState(task_id=task.task_id)
         started = monotonic()
         last_response = ""
@@ -79,7 +87,8 @@ class BoundedRuntime:
             state.step_count += 1
             state.tokens_used += response.tokens_used
             last_response = response.text
-            state.context = (state.context + "\n" + response.text).strip()
+            if response.text:
+                state.context = (state.context + "\n" + response.text).strip()
             state.events.append(
                 Event(
                     "provider.completed",
@@ -87,7 +96,27 @@ class BoundedRuntime:
                     metadata={"step": state.step_count, "tokens_used": response.tokens_used},
                 )
             )
-            state.completed = response.done
+            if response.tool_calls:
+                for call in response.tool_calls:
+                    if tools is None:
+                        observation = f"tool {call.name} unavailable: no tool registry configured"
+                        state.events.append(
+                            Event("tool.denied", "Tool call rejected", metadata={"tool": call.name})
+                        )
+                    else:
+                        result = tools.invoke(call, active_policy)
+                        observation = redact(f"tool {call.name} ok={result.ok}: {result.output}")[
+                            :MAX_OBSERVATION_CHARS
+                        ]
+                        state.events.append(
+                            Event(
+                                "tool.completed",
+                                "Tool call completed",
+                                metadata={"tool": call.name, "ok": result.ok},
+                            )
+                        )
+                    state.context = (state.context + "\nObservation: " + observation).strip()
+            state.completed = response.done and not response.tool_calls
         state.events.append(Event("task.completed", "Task completed within configured budgets"))
         return RuntimeResult(task.task_id, "completed", last_response, state)
 

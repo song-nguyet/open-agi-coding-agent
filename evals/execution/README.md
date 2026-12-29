@@ -1,0 +1,39 @@
+# Execution benchmark scaffold
+
+Phase 0 starts the execution-evaluation format. Unlike `evals/benchmark50/`,
+tasks here must be graded by running trusted tests against the agent's patch in
+an isolated sandbox.
+
+Each future task directory should contain:
+
+- `task.json` — `task_id`, `prompt`, `repository`, optional `base_commit`;
+- `tests/` — hidden tests not visible to the agent;
+- `budgets` — max steps, tokens, wall-clock, and cost;
+- `policy` — explicit capabilities (read/write/shell/network);
+- `license` / provenance metadata.
+
+Implemented layout (`src/agi_coding_agent/execution.py`):
+
+```text
+task-dir/
+  task.json        # {"task_id", "prompt", "hidden_tests": [["python", "-c", "..."]]}
+  fixture/         # copied into a temporary workspace for the solver
+  hidden/          # copied in only after the solver finishes
+```
+
+`ExecutionRunner` copies each fixture to a temporary workspace, runs the solver,
+copies hidden files in afterwards, and grades commands through an injected
+sandbox (`DockerSandbox` by default: `--network none`, read-only root, workspace
+mount). It isolates solver and sandbox failures per task, exports a deterministic
+JSON report (`schema_version: 1`, `evaluation_mode: "execution"`), and never
+includes raw exception messages. `agent_solver` connects the bounded agent and
+policy-bound workspace tools to the runner. `example_fix_add/` is a synthetic
+end-to-end smoke fixture, not a benchmark claim. Run:
+
+```bash
+AGI_MODEL_BASE_URL=http://localhost:8000/v1 AGI_MODEL_NAME=your-model \
+python scripts/run_execution_eval.py --provider openai-compatible \
+  --allow-write --fail-on-failure
+```
+
+Real benchmark tasks and hidden-test licensing are still Phase 1 deliverables.

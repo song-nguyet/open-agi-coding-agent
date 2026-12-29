@@ -14,14 +14,16 @@ CATEGORIES = (
     ("dependency-migration", "Plan a safe {language} dependency migration with compatibility tests and rollback notes."),
     ("diagnosis", "Diagnose a {language} concurrency test failure and propose bounded evidence-gathering steps."),
 )
-LANGUAGES = ("Python", "TypeScript", "Rust", "Go", "Java", "Kotlin", "Ruby", "C#", "Swift", "PHP")
+LANGUAGES = ("Python", "TypeScript", "Rust", "Go", "Java", "Kotlin", "Ruby", "C#")
 
 
 def generate(output_dir: Path) -> tuple[Path, ...]:
     output_dir.mkdir(parents=True, exist_ok=True)
+    for stale in output_dir.glob("bench-*.json"):
+        stale.unlink()
     entries: list[tuple[str, str, str]] = []
     for category, template in CATEGORIES:
-        for language in LANGUAGES[:8]:
+        for language in LANGUAGES:
             entries.append((category, language, template))
     entries.extend((
         ("bug-fix", "Python", "Fix a timezone edge case in the date parser and add a regression test."),

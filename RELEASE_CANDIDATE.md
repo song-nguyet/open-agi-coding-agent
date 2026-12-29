@@ -5,11 +5,11 @@
 This repository remains `0.1.0.dev0`. The following checks are automated evidence for the next release candidate:
 
 - supported Python CI: 3.11, 3.12, 3.13;
-- `ruff check src tests scripts`;
+- `ruff check .`;
 - `mypy src`;
 - offline pytest suite;
-- CLI help/version/run/draft-preview smoke checks;
-- 50-task planning-smoke benchmark with schema-versioned report;
+- CLI help/version/plan/run/draft-preview smoke checks;
+- gated 50-task planning-smoke benchmark (`--fail-on-failure`) with uploaded schema-versioned report;
 - draft transport contract tests;
 - security regression tests;
 - reproducible double-build with `scripts/build_release.py`, deterministic
@@ -27,7 +27,7 @@ The benchmark is a planning-smoke suite over synthetic metadata. It does not pro
 ## Release procedure
 
 1. Run all CI checks on the exact commit.
-2. Export `scripts/run_benchmark.py --no-timing` and archive the report.
+2. Run `scripts/run_benchmark.py --no-timing --fail-on-failure` and archive the report.
 3. Complete `SECURITY_REVIEW_CHECKLIST.md` with linked evidence.
 4. Review `CHANGELOG.md`, migration notes, and rollback steps.
 5. Obtain maintainer approval.

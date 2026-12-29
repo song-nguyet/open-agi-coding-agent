@@ -1,10 +1,13 @@
+import importlib.util
 import json
+import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from agi_coding_agent.agent import Agent
-from agi_coding_agent.benchmark import BenchmarkRunner
+from agi_coding_agent.benchmark import BenchmarkCase, BenchmarkReport, BenchmarkRunner
 from agi_coding_agent.evaluation import EvaluationTask, load_tasks
 from agi_coding_agent.models import AgentResult
 
@@ -74,8 +77,31 @@ def test_benchmark_export_can_omit_timing_for_stable_bytes(tmp_path: Path) -> No
     assert "latency_ns" not in path_a.read_text(encoding="utf-8")
 
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+COMMITTED_SUITE = REPO_ROOT / "evals" / "benchmark50"
+GENERATOR_PATH = REPO_ROOT / "scripts" / "generate_benchmark_tasks.py"
+BENCHMARK_SCRIPT = REPO_ROOT / "scripts" / "run_benchmark.py"
+
+
+def _load_generator() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("generate_benchmark_tasks", GENERATOR_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_benchmark_script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("run_benchmark_script", BENCHMARK_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_generator_is_byte_deterministic(tmp_path: Path) -> None:
-    from scripts.generate_benchmark_tasks import generate
+    generate = _load_generator().generate
     left = tmp_path / "left"
     right = tmp_path / "right"
     generate(left)
@@ -84,12 +110,57 @@ def test_generator_is_byte_deterministic(tmp_path: Path) -> None:
     right_files = sorted(right.glob("*.json"))
     assert len(left_files) == len(right_files) == 50
     assert [path.read_bytes() for path in left_files] == [path.read_bytes() for path in right_files]
+    committed = sorted(COMMITTED_SUITE.glob("*.json"))
+    assert [path.name for path in left_files] == [path.name for path in committed]
+    assert [path.read_bytes() for path in left_files] == [path.read_bytes() for path in committed]
+
+
+def test_generator_removes_stale_benchmark_files(tmp_path: Path) -> None:
+    generate = _load_generator().generate
+    stale = tmp_path / "bench-999.json"
+    stale.write_text("{}", encoding="utf-8")
+    generate(tmp_path)
+    assert not stale.exists()
+    assert len(list(tmp_path.glob("bench-*.json"))) == 50
 
 
 def test_generated_suite_has_exactly_fifty_unique_tasks() -> None:
-    tasks = load_tasks(Path("evals/benchmark50"))
+    tasks = load_tasks(COMMITTED_SUITE)
     assert len(tasks) == 50
     assert len({task.task_id for task in tasks}) == 50
     assert {task.category for task in tasks} == {
         "bug-fix", "test-generation", "refactor", "documentation", "dependency-migration", "diagnosis"
     }
+
+
+def test_run_benchmark_gate_exits_nonzero_on_case_failure(tmp_path: Path, monkeypatch, capsys) -> None:
+    script = _load_benchmark_script()
+    case = BenchmarkCase("a", None, False, 0, "RuntimeError")
+    report = BenchmarkReport(
+        1, "planning_smoke", 1, 0, 1, 0.0, 0.0, 0, {"failed": 1}, {"RuntimeError": 1}, (case,)
+    )
+
+    class FailingRunner:
+        def run(self, tasks, workspace):
+            return report
+
+        @staticmethod
+        def export(report, path, include_timing=True):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(script, "BenchmarkRunner", FailingRunner)
+    monkeypatch.setattr(script, "load_tasks", lambda suite: (EvaluationTask("a", "x", ("ok",)),))
+    output = tmp_path / "report.json"
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["run_benchmark.py", "--suite", str(tmp_path), "--output", str(output), "--fail-on-failure"],
+    )
+    assert script.main() == 1
+    assert output.exists()
+    capsys.readouterr()
+
+    monkeypatch.setattr(sys, "argv", ["run_benchmark.py", "--suite", str(tmp_path), "--output", str(output)])
+    assert script.main() == 0

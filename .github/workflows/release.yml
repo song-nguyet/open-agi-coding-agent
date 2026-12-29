@@ -45,7 +45,7 @@ jobs:
           python -m agi_coding_agent --version
           python -m agi_coding_agent draft-preview owner/repo 1 "Release smoke" agent/release --body "offline"
       - name: Planning benchmark
-        run: python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing --output build/benchmark-report.json
+        run: python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing --fail-on-failure --output build/benchmark-report.json
       - name: Reproducible build
         run: python scripts/build_release.py --output-dir build/dist
       - name: Verify release artifacts
