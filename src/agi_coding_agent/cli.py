@@ -16,6 +16,7 @@ from .github_draft import IssueInput, preview_from_issue
 from .models import Task
 from .policy import Policy
 from .provider import ModelProvider, create_provider_from_env
+from .registry import ToolRegistry
 from .tools import WorkspaceTools
 
 
@@ -27,12 +28,12 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("prompt", help="Coding task to plan")
     plan.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
     plan.add_argument("--json", action="store_true", help="Emit structured JSON")
-    run = subparsers.add_parser("run", help="Run the offline bounded runtime")
+    run = subparsers.add_parser("run", help="Run the bounded agent runtime")
     run.add_argument("prompt", help="Coding task to run")
     run.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
     run.add_argument("--json", action="store_true", help="Emit structured JSON")
-    run.add_argument("--allow-write", action="store_true", help="Grant workspace write tools")
-    run.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tool")
+    run.add_argument("--allow-write", action="store_true", help="Grant workspace file write tools")
+    run.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tools")
     draft = subparsers.add_parser("draft-preview", help="Preview a draft PR payload without network access")
     draft.add_argument("repository", help="GitHub owner/name")
     draft.add_argument("issue_number", type=int)
@@ -64,19 +65,15 @@ def main(argv: list[str] | None = None) -> int:
             provider: ModelProvider | None = None
             if settings.provider not in {"none", "dry-run"}:
                 provider = create_provider_from_env(settings.provider, os.environ)
-            policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
-            tools = None
+            tools: ToolRegistry | None = None
+            policy: Policy | None = None
             if args.allow_write or args.allow_shell:
-                tools = workspace_registry(WorkspaceTools(Path(workspace), policy))
+                policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
+                tools = workspace_registry(WorkspaceTools(Path(workspace), policy), extended=True)
             result = Agent(
                 max_steps=settings.max_steps,
                 timeout_seconds=settings.timeout_seconds,
-            ).run(
-                Task(prompt=args.prompt, workspace=workspace),
-                provider=provider,
-                tools=tools,
-                policy=policy,
-            )
+            ).run(Task(prompt=args.prompt, workspace=workspace), provider=provider, tools=tools, policy=policy)
             if args.json:
                 print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
             else:

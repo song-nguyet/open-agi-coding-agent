@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from .policy import Policy
+from .policy import Policy, PolicyViolation
 from .repository import SearchHit
 from .tools import WorkspaceTools
 
@@ -58,6 +58,7 @@ class SandboxedWorkspaceTools:
     ) -> None:
         self.policy = policy or Policy()
         self._files = WorkspaceTools(workspace, self.policy)
+        self.workspace = self._files.workspace
         self.sandbox: CommandRunner = sandbox or DockerSandbox(workspace)
 
     def read_file(self, relative_path: str) -> str:
@@ -79,7 +80,7 @@ class SandboxedWorkspaceTools:
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
         if "/" in argv[0] or argv[0] not in self.policy.allowed_commands:
-            raise PermissionError("command is not in the approved allowlist")
+            raise PolicyViolation("command is not in the approved allowlist")
         return self.sandbox.run(argv)
 
 
