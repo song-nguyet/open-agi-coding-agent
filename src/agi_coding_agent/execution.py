@@ -16,7 +16,7 @@ from .evaluation import EvaluationError
 from .models import Task
 from .policy import Policy
 from .provider import ModelProvider
-from .sandbox import DockerSandbox, SandboxResult
+from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
 from .tools import WorkspaceTools
 
 MAX_CHECK_OUTPUT_CHARS = 2_000
@@ -42,12 +42,23 @@ def agent_solver(
     max_steps: int = 8,
     max_tokens: int = 4096,
     timeout_seconds: float = 120.0,
+    sandbox_factory: SandboxFactory | None = None,
 ) -> Solver:
-    """Build a solver that runs the bounded agent with workspace tools."""
+    """Build a solver that runs the bounded agent with workspace tools.
+
+    When sandbox_factory is provided, shell tool calls run inside the sandbox
+    instead of the host while file read/write stay workspace-scoped.
+    """
     active_policy = policy or Policy()
 
     def solve(task: ExecutionTask, workspace: Path) -> None:
-        tools = workspace_registry(WorkspaceTools(workspace, active_policy))
+        if sandbox_factory is not None:
+            toolset = SandboxedWorkspaceTools(
+                workspace, active_policy, sandbox_factory(workspace)
+            )
+            tools = workspace_registry(toolset)
+        else:
+            tools = workspace_registry(WorkspaceTools(workspace, active_policy))
         result = Agent(max_steps, max_tokens, timeout_seconds).run(
             Task(task.prompt, str(workspace), task.task_id),
             provider=provider,

@@ -45,7 +45,7 @@ from .provider import (
 from .repository import FileContent, PatchTool, RepositoryReader, SearchHit
 from .research import ExperimentResult, ExperimentRunner, Strategy
 from .runtime import BoundedRuntime, RuntimeConfig
-from .sandbox import DockerSandbox, SandboxConfig, SandboxResult
+from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools, SandboxResult
 from .skills import SkillCatalog, SkillManifest
 
 __all__ = [
@@ -83,6 +83,7 @@ __all__ = [
     "RuntimeConfig",
     "SandboxConfig",
     "SandboxResult",
+    "SandboxedWorkspaceTools",
     "SearchHit",
     "SequentialWorkflow",
     "Settings",

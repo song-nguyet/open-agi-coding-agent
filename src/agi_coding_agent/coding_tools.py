@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Protocol
 
 from .registry import ToolRegistry, ToolSpec
-from .tools import WorkspaceTools
+from .sandbox import SandboxResult
+from .tools import ShellResult
 
 
 class ToolArgumentError(ValueError):
     """Raised when a tool call has malformed arguments."""
 
 
-def workspace_registry(tools: WorkspaceTools) -> ToolRegistry:
+class WorkspaceToolset(Protocol):
+    def read_file(self, relative_path: str) -> str:
+        ...
+
+    def write_file(self, relative_path: str, content: str) -> None:
+        ...
+
+    def run_shell(self, argv: list[str], timeout_seconds: float = 30.0) -> ShellResult | SandboxResult:
+        ...
+
+
+def workspace_registry(tools: WorkspaceToolset) -> ToolRegistry:
     """Register read/write/shell workspace tools under the tools' policy."""
     registry = ToolRegistry()
     registry.register(
@@ -37,12 +49,12 @@ def _string_arg(args: dict[str, Any], key: str) -> str:
     return value
 
 
-def _write(tools: WorkspaceTools, args: dict[str, Any]) -> str:
+def _write(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     tools.write_file(_string_arg(args, "path"), _string_arg(args, "content"))
     return "written"
 
 
-def _shell(tools: WorkspaceTools, args: dict[str, Any]) -> str:
+def _shell(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     argv = args.get("argv")
     if not isinstance(argv, list) or not all(isinstance(part, str) for part in argv):
         raise ToolArgumentError("argv must be a list of strings")

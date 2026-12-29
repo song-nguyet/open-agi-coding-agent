@@ -7,6 +7,10 @@ import signal
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
+
+from .policy import Policy
+from .tools import WorkspaceTools
 
 
 class SandboxError(RuntimeError):
@@ -35,6 +39,41 @@ class SandboxResult:
     returncode: int | None
     output: str
     timed_out: bool
+
+
+class CommandRunner(Protocol):
+    def run(self, argv: list[str]) -> SandboxResult:
+        ...
+
+
+class SandboxedWorkspaceTools:
+    """Workspace files on the host, shell commands routed through a sandbox."""
+
+    def __init__(
+        self,
+        workspace: Path,
+        policy: Policy | None = None,
+        sandbox: CommandRunner | None = None,
+    ) -> None:
+        self.policy = policy or Policy()
+        self._files = WorkspaceTools(workspace, self.policy)
+        self.sandbox: CommandRunner = sandbox or DockerSandbox(workspace)
+
+    def read_file(self, relative_path: str) -> str:
+        return self._files.read_file(relative_path)
+
+    def write_file(self, relative_path: str, content: str) -> None:
+        self._files.write_file(relative_path, content)
+
+    def run_shell(self, argv: list[str], timeout_seconds: float = 30.0) -> SandboxResult:
+        self.policy.require_shell()
+        if not argv or any(not part or "\x00" in part or "\n" in part for part in argv):
+            raise ValueError("argv must contain non-empty strings")
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        if "/" in argv[0] or argv[0] not in self.policy.allowed_commands:
+            raise PermissionError("command is not in the approved allowlist")
+        return self.sandbox.run(argv)
 
 
 class DockerSandbox:
