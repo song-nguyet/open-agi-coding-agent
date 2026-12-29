@@ -19,6 +19,7 @@
 - Added `agent_solver`, an end-to-end example execution fixture, and `scripts/run_execution_eval.py` with `--fail-on-failure`.
 - Added multi-provider support: native Anthropic and Gemini adapters, OpenAI-compatible presets for 25+ providers/local runtimes, vendor API-key env fallbacks, Azure `api-key` auth, and `create_provider_from_env`.
 - Added `SandboxedWorkspaceTools` and `agent_solver(..., sandbox_factory=...)` so agent shell calls run inside the container sandbox; execution eval script enables it by default.
+- Added privacy-minimized trajectory store (`TrajectoryStore`), execution-report recorder, deterministic failure mining with approval-gated skill candidates, and `scripts/mine_trajectories.py`.
 
 ## 0.1.0-dev0
 

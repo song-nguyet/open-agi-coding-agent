@@ -47,6 +47,17 @@ from .research import ExperimentResult, ExperimentRunner, Strategy
 from .runtime import BoundedRuntime, RuntimeConfig
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools, SandboxResult
 from .skills import SkillCatalog, SkillManifest
+from .trajectory import (
+    FailureCluster,
+    FailureMiningReport,
+    SkillCandidate,
+    TrajectoryError,
+    TrajectoryRecord,
+    TrajectoryStore,
+    create_record,
+    mine_failures,
+    records_from_execution_report,
+)
 
 __all__ = [
     "PROVIDER_PRESETS",
@@ -68,6 +79,8 @@ __all__ = [
     "ExecutionTask",
     "ExperimentResult",
     "ExperimentRunner",
+    "FailureCluster",
+    "FailureMiningReport",
     "FileContent",
     "GeminiProvider",
     "IssueInput",
@@ -87,19 +100,26 @@ __all__ = [
     "SearchHit",
     "SequentialWorkflow",
     "Settings",
+    "SkillCandidate",
     "SkillCatalog",
     "SkillManifest",
     "Strategy",
     "Task",
+    "TrajectoryError",
+    "TrajectoryRecord",
+    "TrajectoryStore",
     "WorkflowBudget",
     "WorkflowResult",
     "__version__",
     "acceptance_coverage",
     "compare_runs",
     "create_provider_from_env",
+    "create_record",
     "load_execution_tasks",
+    "mine_failures",
     "new_memory",
     "preview_from_issue",
+    "records_from_execution_report",
     "submit_approved_draft",
     "workspace_registry",
 ]
