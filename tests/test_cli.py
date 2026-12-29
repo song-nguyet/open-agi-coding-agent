@@ -199,6 +199,68 @@ def test_cli_run_allow_write_edits_workspace(capsys, workspace, monkeypatch) -> 
     assert (workspace / "out.txt").read_text(encoding="utf-8") == "hello"
 
 
+def test_cli_run_allow_shell_uses_docker_sandbox(capsys, workspace, monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderResponse
+    from agi_coding_agent.registry import ToolCall
+    from agi_coding_agent.sandbox import SandboxResult
+
+    instances = []
+
+    class FakeDockerSandbox:
+        def __init__(self, ws, config=None) -> None:
+            self.workspace = ws
+            self.config = config
+            self.commands: list[list[str]] = []
+            instances.append(self)
+
+        def run(self, argv: list[str]) -> SandboxResult:
+            self.commands.append(argv)
+            return SandboxResult(0, "sandbox-ok", False)
+
+    class ShellProvider:
+        def __init__(self) -> None:
+            self.calls = 0
+            self.contexts: list[str] = []
+
+        def complete(self, task, context):
+            del task
+            self.contexts.append(context)
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderResponse(
+                    "",
+                    tokens_used=1,
+                    done=False,
+                    tool_calls=(
+                        ToolCall("c1", "run_shell", {"argv": ["python", "-c", "print(1)"]}),
+                    ),
+                )
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = ShellProvider()
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr("agi_coding_agent.cli.create_provider_from_env", lambda *a, **k: provider)
+    monkeypatch.setattr("agi_coding_agent.cli.DockerSandbox", FakeDockerSandbox)
+    exit_code = main(
+        [
+            "run",
+            "Run in sandbox",
+            "--workspace",
+            str(workspace),
+            "--allow-shell",
+            "--sandbox-image",
+            "custom:tag",
+            "--json",
+        ]
+    )
+    assert exit_code == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "completed"
+    assert len(instances) == 1
+    assert instances[0].config.image == "custom:tag"
+    assert instances[0].commands == [["python", "-c", "print(1)"]]
+    assert any("sandbox-ok" in context for context in provider.contexts)
+
+
 def test_cli_run_without_allow_write_cannot_edit(capsys, workspace, monkeypatch) -> None:
     from agi_coding_agent.provider import ProviderResponse
     from agi_coding_agent.registry import ToolCall

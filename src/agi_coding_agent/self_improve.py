@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -32,9 +33,39 @@ class ABResult:
     min_delta: float
     accepted: bool
     reason: str
+    wins: int = 0
+    losses: int = 0
+    ties: int = 0
+    p_value: float = 1.0
+    significant: bool = False
+    require_significance: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def mcnemar_exact_p(wins: int, losses: int) -> float:
+    """Two-sided exact McNemar binomial p-value over discordant task pairs."""
+    if (
+        not isinstance(wins, int)
+        or isinstance(wins, bool)
+        or not isinstance(losses, int)
+        or isinstance(losses, bool)
+        or wins < 0
+        or losses < 0
+    ):
+        raise ExperimentError("wins and losses must be non-negative integers")
+    total = wins + losses
+    if total == 0:
+        return 1.0
+    denominator = 2**total
+    threshold = math.comb(total, wins)
+    p_value = sum(
+        math.comb(total, k)
+        for k in range(total + 1)
+        if math.comb(total, k) <= threshold
+    ) / denominator
+    return min(1.0, round(p_value, 12))
 
 
 class ABRunner:
@@ -53,6 +84,8 @@ class ABRunner:
         baseline_id: str,
         candidate_id: str,
         min_delta: float = 0.05,
+        require_significance: bool = False,
+        alpha: float = 0.05,
     ) -> ABResult:
         for name, value in (
             ("experiment_id", experiment_id),
@@ -63,18 +96,37 @@ class ABRunner:
                 raise ExperimentError(f"{name} must be a bounded non-empty identifier")
         if not 0.0 <= min_delta <= 1.0:
             raise ExperimentError("min_delta must be between zero and one")
+        if not 0.0 < alpha < 1.0:
+            raise ExperimentError("alpha must be between zero and one")
         if baseline_id == candidate_id:
             raise ExperimentError("baseline and candidate ids must differ")
         baseline = self.execution_runner.run(tasks, baseline_solver)
         candidate = self.execution_runner.run(tasks, candidate_solver)
         if baseline.total != candidate.total or baseline.resolve_rate is None or candidate.resolve_rate is None:
             raise ExperimentError("baseline and candidate must run the same non-empty suite")
+        base_cases = {case.task_id: case.resolved for case in baseline.cases}
+        cand_cases = {case.task_id: case.resolved for case in candidate.cases}
+        wins = sum(
+            1 for task_id, resolved in cand_cases.items() if resolved and not base_cases.get(task_id, False)
+        )
+        losses = sum(
+            1 for task_id, resolved in base_cases.items() if resolved and not cand_cases.get(task_id, False)
+        )
+        ties = baseline.total - wins - losses
+        p_value = mcnemar_exact_p(wins, losses)
+        significant = p_value <= alpha
         delta = candidate.resolve_rate - baseline.resolve_rate
-        accepted = delta > 0.0 and delta + 1e-12 >= min_delta
+        accepted = (
+            delta > 0.0
+            and delta + 1e-12 >= min_delta
+            and (not require_significance or significant)
+        )
         if accepted:
             reason = "improved"
         elif delta < min_delta:
             reason = "insufficient_delta"
+        elif require_significance and not significant:
+            reason = "not_significant"
         else:
             reason = "no_improvement"
         return ABResult(
@@ -91,6 +143,12 @@ class ABRunner:
             min_delta=min_delta,
             accepted=accepted,
             reason=reason,
+            wins=wins,
+            losses=losses,
+            ties=ties,
+            p_value=p_value,
+            significant=significant,
+            require_significance=require_significance,
         )
 
     @staticmethod

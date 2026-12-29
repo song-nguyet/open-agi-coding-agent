@@ -39,6 +39,9 @@
 - Added `ContextAssembler`/`ContextPacket` for deterministic bounded context from approved memory, skills, and workspace map; integrated via `VerifiedCodingRunner(context_provider=...)` and `--memory-file`.
 - Added deterministic `RepositoryIndex` (chunked lexical search, redacted snippets, validated JSON persistence), context snippet retrieval, `--build-index`/`--index-file`, and `scripts/build_repo_index.py`.
 - Added bounded unified diff generation in checkpoints and `DraftFixPipeline` (issue -> verified fix -> offline draft PR preview with verification summary, changed files, and diff), plus `scripts/run_fix_pipeline.py`.
+- Added paired McNemar statistics (`wins`/`losses`/`ties`, exact p-value) and `require_significance`/`alpha` gating to `ABRunner`.
+- Added approval-gated `ImprovementCycle` orchestration, `scripts/run_improvement_cycle.py`, and sandboxed CLI `run --allow-shell` via Docker with `--sandbox-image`.
+- Added deterministic approval-gated memory candidate mining from failures and `--memory-output` in `scripts/mine_trajectories.py`.
 
 ## 0.1.0-dev0
 

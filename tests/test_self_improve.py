@@ -11,6 +11,7 @@ from agi_coding_agent.self_improve import (
     ABRunner,
     PromotionApproval,
     PromotionCandidate,
+    mcnemar_exact_p,
     promote_skill,
     promotion_fingerprint,
 )
@@ -176,3 +177,66 @@ def test_promotion_rejects_unaccepted_experiment(tmp_path: Path) -> None:
             PromotionApproval(promotion_fingerprint(rejected), "operator"),
             tmp_path / "rejected.json",
         )
+
+
+def test_mcnemar_exact_p_values() -> None:
+    assert mcnemar_exact_p(0, 0) == 1.0
+    assert mcnemar_exact_p(1, 0) == 1.0
+    assert mcnemar_exact_p(6, 0) == pytest.approx(0.03125)
+    assert mcnemar_exact_p(0, 6) == pytest.approx(0.03125)
+    assert mcnemar_exact_p(4, 4) == 1.0
+    assert mcnemar_exact_p(5, 1) == pytest.approx(0.21875)
+    with pytest.raises(ValueError):
+        mcnemar_exact_p(-1, 0)
+
+
+def test_ab_runner_reports_paired_statistics_and_significance_gate(tmp_path: Path) -> None:
+    fixture = tmp_path / "fixture"
+    fixture.mkdir()
+    (fixture / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+    tasks = tuple(
+        ExecutionTask(
+            f"task-{index}",
+            "Fix add",
+            fixture,
+            (("python", "-c", "from calc import add; assert add(2, 3) == 5"),),
+        )
+        for index in range(6)
+    )
+    runner = ABRunner(ExecutionRunner(LocalSandbox))
+    result = runner.run(
+        tasks,
+        baseline_solver=_noop_solver,
+        candidate_solver=_fix_solver,
+        experiment_id="exp-sig",
+        baseline_id="b",
+        candidate_id="c",
+        min_delta=0.5,
+        require_significance=True,
+    )
+    assert result.wins == 6
+    assert result.losses == 0
+    assert result.ties == 0
+    assert result.p_value == pytest.approx(0.03125)
+    assert result.significant is True
+    assert result.accepted is True
+    assert result.require_significance is True
+    one_task = _task(tmp_path / "single")
+    single = runner.run(
+        one_task,
+        baseline_solver=_noop_solver,
+        candidate_solver=_fix_solver,
+        experiment_id="exp-single",
+        baseline_id="b",
+        candidate_id="c",
+        min_delta=0.5,
+        require_significance=True,
+    )
+    assert single.wins == 1
+    assert single.p_value == 1.0
+    assert single.significant is False
+    assert single.accepted is False
+    assert single.reason == "not_significant"
+    payload = result.to_dict()
+    assert payload["wins"] == 6
+    assert payload["significant"] is True

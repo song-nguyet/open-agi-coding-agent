@@ -24,8 +24,15 @@ from .github_draft import (
     preview_from_issue,
     submit_approved_draft,
 )
+from .improvement import ImprovementCycle, ImprovementCycleResult
 from .index import IndexedChunk, RepositoryIndex, RepositoryIndexError, SearchSnippet
 from .memory import MemoryRecord, MemoryStore, new_memory
+from .memory_mining import (
+    MemoryCandidate,
+    MemoryMiningError,
+    export_memory_candidates,
+    mine_memory_candidates,
+)
 from .models import Task
 from .multi_agent import (
     SequentialWorkflow,
@@ -59,6 +66,7 @@ from .self_improve import (
     ExperimentError,
     PromotionApproval,
     PromotionCandidate,
+    mcnemar_exact_p,
     promote_skill,
     promotion_fingerprint,
 )
@@ -118,8 +126,12 @@ __all__ = [
     "FileContent",
     "FixPipelineResult",
     "GeminiProvider",
+    "ImprovementCycle",
+    "ImprovementCycleResult",
     "IndexedChunk",
     "IssueInput",
+    "MemoryCandidate",
+    "MemoryMiningError",
     "MemoryRecord",
     "MemoryStore",
     "ModelProvider",
@@ -164,8 +176,11 @@ __all__ = [
     "compare_runs",
     "create_provider_from_env",
     "create_record",
+    "export_memory_candidates",
     "load_execution_tasks",
+    "mcnemar_exact_p",
     "mine_failures",
+    "mine_memory_candidates",
     "new_memory",
     "preview_from_issue",
     "promote_skill",
