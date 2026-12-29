@@ -46,12 +46,12 @@
 - Added `--memory-file`, `--index-file`, and `--build-index` context options to `scripts/run_best_of_n.py`.
 - Redacted secret values in execution and verified-runner check outputs/argv and retry feedback, preventing credential leakage into reports or prompts.
 - Bounded structured provider conversation history by `RuntimeConfig.max_context_chars`, trimming older messages and long tool observations while preserving the initial task prompt.
-- Added approval-gated memory-candidate loading, deterministic fingerprints, `promote_memory_candidate`, and `scripts/approve_memory_candidate.py` for explicit operator approval into `MemoryStore`.
 - Added `ProviderRoleRunner` for bounded provider-backed `SequentialWorkflow` roles.
 - Added `BestOfNRunner` independent verified sampling with deterministic reports and `scripts/run_best_of_n.py`.
 - Added bounded runtime context windows (`max_context_chars`), cost reporting in `AgentResult`/CLI/`result_to_dict`, CLI pricing/cost flags, and Docker integration tests.
 - Added fail-closed redacted `DiffReviewer` gate and optional `DraftFixPipeline(reviewer=...)` rollback on rejected review.
 - Added cost propagation through `agent_solver`/`SolverMetrics`/execution reports/trajectory metadata, pricing flags in execution eval and reviewer flags in fix pipeline script.
+- Added operator-fingerprinted memory candidate approval and `scripts/approve_memory_candidate.py`.
 
 ## 0.1.0-dev0
 
