@@ -107,6 +107,40 @@ def test_patch_roundtrip_with_checkpoint(tmp_path: Path) -> None:
     assert (workspace / "b.py").read_text(encoding="utf-8") == "new = True\n"
 
 
+def test_apply_patch_rolls_back_on_mid_apply_write_failure(tmp_path: Path, monkeypatch) -> None:
+    import os
+
+    (tmp_path / "a.txt").write_text("one\n", encoding="utf-8")
+    (tmp_path / "b.txt").write_text("two\n", encoding="utf-8")
+    patch = """--- a/a.txt
++++ b/a.txt
+@@ -1,1 +1,1 @@
+-one
++ONE
+--- a/b.txt
++++ b/b.txt
+@@ -1,1 +1,1 @@
+-two
++TWO
+"""
+    real_replace = os.replace
+    calls = 0
+
+    def flaky_replace(src, dst):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("disk full")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr("agi_coding_agent.patch.os.replace", flaky_replace)
+    with pytest.raises(PatchError):
+        apply_unified_patch(tmp_path, patch, Policy(allow_write=True))
+    assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "one\n"
+    assert (tmp_path / "b.txt").read_text(encoding="utf-8") == "two\n"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["a.txt", "b.txt"]
+
+
 def test_apply_patch_tool_in_extended_registry(tmp_path: Path) -> None:
     from agi_coding_agent.tools import WorkspaceTools
 

@@ -195,7 +195,7 @@ def apply_unified_patch(
     if not root.is_dir():
         raise PatchError("workspace must be a directory")
     patches = parse_unified_patch(patch_text)
-    prepared: list[tuple[FilePatch, Path, str | None, bool]] = []
+    prepared: list[tuple[FilePatch, Path, str | None, str | None]] = []
     stats: list[PatchFileStat] = []
     for file_patch in patches:
         try:
@@ -208,6 +208,7 @@ def apply_unified_patch(
             if target.exists():
                 raise PatchError(f"file already exists: {file_patch.path}")
             original = ""
+            previous: str | None = None
         else:
             if not target.is_file():
                 raise PatchError(f"file does not exist: {file_patch.path}")
@@ -215,6 +216,7 @@ def apply_unified_patch(
                 original = target.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError) as exc:
                 raise PatchError(f"cannot read text file {file_patch.path}") from exc
+            previous = original
         new_lines = _apply_hunks(original, file_patch)
         if file_patch.action == "delete" and new_lines:
             raise PatchError(f"delete patch did not remove all content: {file_patch.path}")
@@ -225,22 +227,51 @@ def apply_unified_patch(
             new_text = "\n".join(new_lines)
             if new_lines and trailing_newline:
                 new_text += "\n"
-        prepared.append((file_patch, target, new_text, trailing_newline))
+        prepared.append((file_patch, target, new_text, previous))
         added, removed = _counts(file_patch)
         stats.append(PatchFileStat(file_patch.path, file_patch.action, added, removed))
     result = PatchResult(tuple(stats), applied=not dry_run, dry_run=dry_run)
     if dry_run:
         return result
-    for file_patch, target, new_text, _ in prepared:
-        if file_patch.action == "delete":
-            target.unlink()
-            continue
-        assert new_text is not None
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", dir=target.parent, delete=False
-        ) as handle:
-            temporary = Path(handle.name)
-            handle.write(new_text)
-        os.replace(temporary, target)
+    staged: list[tuple[FilePatch, Path, Path | None, str | None]] = []
+    temporary_paths: list[Path] = []
+    try:
+        for file_patch, target, new_text, previous in prepared:
+            if file_patch.action == "delete":
+                staged.append((file_patch, target, None, previous))
+                continue
+            assert new_text is not None
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", dir=target.parent, delete=False
+            ) as handle:
+                temporary = Path(handle.name)
+                handle.write(new_text)
+            temporary_paths.append(temporary)
+            staged.append((file_patch, target, temporary, previous))
+    except OSError as exc:
+        for temporary in temporary_paths:
+            temporary.unlink(missing_ok=True)
+        raise PatchError("failed to prepare patch writes") from exc
+    applied: list[tuple[Path, str | None]] = []
+    try:
+        for file_patch, target, staged_temporary, previous in staged:
+            if file_patch.action == "delete":
+                target.unlink()
+            else:
+                assert staged_temporary is not None
+                os.replace(staged_temporary, target)
+            applied.append((target, previous))
+    except OSError as exc:
+        for target, previous in reversed(applied):
+            try:
+                if previous is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    target.write_text(previous, encoding="utf-8")
+            except OSError:
+                continue
+        for remaining in temporary_paths:
+            remaining.unlink(missing_ok=True)
+        raise PatchError("failed to apply patch atomically") from exc
     return result
