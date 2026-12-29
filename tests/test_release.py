@@ -507,6 +507,56 @@ def test_normalize_sdist_makes_archive_reproducible(tmp_path: Path) -> None:
         assert tar.extractfile(member).read() == b"same-content"
 
 
+def test_release_scripts_import_their_repository_package(tmp_path: Path) -> None:
+    import os
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    dist = make_dist(tmp_path)
+    env = dict(os.environ)
+    env.pop("PYTHONPATH", None)
+    verified = subprocess.run(
+        [
+            sys.executable,
+            "scripts/verify_release.py",
+            "--dist",
+            str(dist),
+            "--expected-commit",
+            COMMIT,
+        ],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert verified.returncode == 0, verified.stderr
+    assert "release verification passed:" in verified.stdout
+
+    rejected = subprocess.run(
+        [
+            sys.executable,
+            "scripts/build_release.py",
+            "--repo",
+            str(tmp_path),
+            "--output-dir",
+            str(tmp_path / "out"),
+            "--commit",
+            "bad",
+            "--source-date-epoch",
+            "0",
+        ],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert rejected.returncode == 2
+    assert "error:" in rejected.stderr
+
+
 def test_release_docs_and_approval_template_match_required_gates() -> None:
     root = Path(__file__).resolve().parents[1]
     template = json.loads((root / "docs/release/approval-template.json").read_text(encoding="utf-8"))

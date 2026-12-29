@@ -6,6 +6,10 @@ import argparse
 import sys
 from pathlib import Path
 
+_REPOSITORY_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if _REPOSITORY_SRC not in sys.path:
+    sys.path.insert(0, _REPOSITORY_SRC)
+
 from agi_coding_agent.release import (
     MANIFEST_FILENAME,
     ReleaseGateError,
