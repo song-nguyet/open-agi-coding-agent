@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from . import __version__
@@ -11,6 +12,7 @@ from .agent import Agent
 from .config import ConfigurationError, Settings
 from .github_draft import IssueInput, preview_from_issue
 from .models import Task
+from .provider import ModelProvider, OpenAICompatibleProvider
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -53,10 +55,19 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{step.step_id}: {step.title}")
             return 0
         if args.command == "run":
+            provider: ModelProvider | None = None
+            if settings.provider not in {"none", "dry-run"}:
+                if settings.provider != "openai-compatible":
+                    raise ConfigurationError(f"unsupported provider: {settings.provider}")
+                provider = OpenAICompatibleProvider(
+                    os.environ.get("AGI_MODEL_BASE_URL", ""),
+                    os.environ.get("AGI_MODEL_NAME", ""),
+                    os.environ.get("AGI_MODEL_API_KEY", ""),
+                )
             result = Agent(
                 max_steps=settings.max_steps,
                 timeout_seconds=settings.timeout_seconds,
-            ).run(Task(prompt=args.prompt, workspace=workspace))
+            ).run(Task(prompt=args.prompt, workspace=workspace), provider=provider)
             if args.json:
                 print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
             else:

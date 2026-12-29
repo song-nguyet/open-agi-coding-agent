@@ -1,0 +1,33 @@
+from pathlib import Path
+
+import pytest
+
+from agi_coding_agent.sandbox import DockerSandbox, SandboxConfig
+
+
+def test_docker_sandbox_command_is_locked_down(workspace: Path) -> None:
+    sandbox = DockerSandbox(workspace, SandboxConfig(image="python:3.11-slim"))
+    command = sandbox.build_command(["pytest", "-q"])
+    assert command[:3] == ["docker", "run", "--rm"]
+    assert "--network" in command
+    assert command[command.index("--network") + 1] == "none"
+    assert "--read-only" in command
+    assert f"{workspace.resolve()}:/workspace:rw" in command
+    assert command[-3:] == ["python:3.11-slim", "pytest", "-q"]
+
+
+def test_docker_sandbox_rejects_invalid_argv(workspace: Path) -> None:
+    sandbox = DockerSandbox(workspace)
+    with pytest.raises(ValueError):
+        sandbox.build_command([])
+    with pytest.raises(ValueError):
+        sandbox.build_command(["pytest", ""])
+    with pytest.raises(ValueError):
+        sandbox.build_command(["pytest", "bad\x00arg"])
+
+
+def test_docker_sandbox_requires_existing_workspace(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        DockerSandbox(tmp_path / "missing")
+    with pytest.raises(ValueError):
+        SandboxConfig(timeout_seconds=0)

@@ -4,6 +4,7 @@ __version__ = "0.1.0.dev0"
 
 from .agent import Agent, AgentResult
 from .benchmark import BenchmarkCase, BenchmarkReport, BenchmarkRunner
+from .coding_tools import workspace_registry
 from .config import Settings
 from .github_draft import (
     Approval,
@@ -21,10 +22,17 @@ from .multi_agent import (
     acceptance_coverage,
     compare_runs,
 )
-from .provider import DryRunProvider, ModelProvider, ProviderResponse
+from .provider import (
+    DryRunProvider,
+    ModelProvider,
+    OpenAICompatibleProvider,
+    ProviderError,
+    ProviderResponse,
+)
 from .repository import FileContent, PatchTool, RepositoryReader, SearchHit
 from .research import ExperimentResult, ExperimentRunner, Strategy
 from .runtime import BoundedRuntime, RuntimeConfig
+from .sandbox import DockerSandbox, SandboxConfig, SandboxResult
 from .skills import SkillCatalog, SkillManifest
 
 __all__ = [
@@ -35,6 +43,7 @@ __all__ = [
     "BenchmarkReport",
     "BenchmarkRunner",
     "BoundedRuntime",
+    "DockerSandbox",
     "DraftPreview",
     "DryRunProvider",
     "ExperimentResult",
@@ -44,10 +53,14 @@ __all__ = [
     "MemoryRecord",
     "MemoryStore",
     "ModelProvider",
+    "OpenAICompatibleProvider",
     "PatchTool",
+    "ProviderError",
     "ProviderResponse",
     "RepositoryReader",
     "RuntimeConfig",
+    "SandboxConfig",
+    "SandboxResult",
     "SearchHit",
     "SequentialWorkflow",
     "Settings",
@@ -63,4 +76,5 @@ __all__ = [
     "new_memory",
     "preview_from_issue",
     "submit_approved_draft",
+    "workspace_registry",
 ]
