@@ -471,6 +471,42 @@ def test_verify_release_cli_success_and_failures(tmp_path: Path, capsys) -> None
     assert "error:" in capsys.readouterr().err
 
 
+def _write_sdist(path: Path, mtime: int, content: bytes) -> None:
+    import gzip
+    import io
+    import tarfile
+
+    with (
+        path.open("wb") as raw,
+        gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=mtime) as gz,
+        tarfile.open(fileobj=gz, mode="w") as tar,
+    ):
+        info = tarfile.TarInfo("pkg-0.1.0/README.md")
+        info.size = len(content)
+        info.mtime = mtime
+        tar.addfile(info, io.BytesIO(content))
+
+
+def test_normalize_sdist_makes_archive_reproducible(tmp_path: Path) -> None:
+    from scripts.build_release import normalize_sdist
+
+    left = tmp_path / "left.tar.gz"
+    right = tmp_path / "right.tar.gz"
+    _write_sdist(left, 100, b"same-content")
+    _write_sdist(right, 999, b"same-content")
+    normalize_sdist(left, 123)
+    normalize_sdist(right, 123)
+    assert left.read_bytes() == right.read_bytes()
+    import tarfile
+
+    with tarfile.open(left, "r:gz") as tar:
+        member = tar.getmember("pkg-0.1.0/README.md")
+        assert member.mtime == 123
+        assert member.uid == 0 and member.gid == 0
+        assert member.uname == "" and member.gname == ""
+        assert tar.extractfile(member).read() == b"same-content"
+
+
 def test_release_docs_and_approval_template_match_required_gates() -> None:
     root = Path(__file__).resolve().parents[1]
     template = json.loads((root / "docs/release/approval-template.json").read_text(encoding="utf-8"))

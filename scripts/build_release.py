@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import gzip
+import io
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -80,6 +83,52 @@ def ensure_clean_worktree(repo_root: Path) -> None:
         raise ReleaseGateError("git worktree must be clean before building a release")
 
 
+def normalize_sdist(path: Path, source_date_epoch: int) -> None:
+    if isinstance(source_date_epoch, bool) or not isinstance(source_date_epoch, int) or source_date_epoch < 0:
+        raise ReleaseGateError("source_date_epoch must be a non-negative integer")
+    if path.is_symlink() or not path.is_file():
+        raise ReleaseGateError("sdist must be a regular file")
+    temporary = path.with_name(f".{path.name}.tmp")
+    try:
+        with (
+            tarfile.open(path, "r:gz") as source,
+            temporary.open("wb") as raw,
+            gzip.GzipFile(
+                filename="",
+                mode="wb",
+                compresslevel=9,
+                fileobj=raw,
+                mtime=source_date_epoch,
+            ) as compressed,
+            tarfile.open(fileobj=compressed, mode="w") as target,
+        ):
+            for member in source.getmembers():
+                normalized = tarfile.TarInfo(member.name)
+                normalized.type = member.type
+                normalized.mode = member.mode
+                normalized.mtime = source_date_epoch
+                normalized.uid = 0
+                normalized.gid = 0
+                normalized.uname = ""
+                normalized.gname = ""
+                normalized.linkname = member.linkname
+                if member.isfile():
+                    handle = source.extractfile(member)
+                    if handle is None:
+                        raise ReleaseGateError("sdist member cannot be read")
+                    data = handle.read()
+                    normalized.size = len(data)
+                    target.addfile(normalized, io.BytesIO(data))
+                else:
+                    target.addfile(normalized)
+        os.replace(temporary, path)
+    except (OSError, tarfile.TarError, ValueError) as exc:
+        temporary.unlink(missing_ok=True)
+        if isinstance(exc, ReleaseGateError):
+            raise
+        raise ReleaseGateError("cannot normalize sdist archive") from exc
+
+
 def build_command(repo_root: Path, outdir: Path, env: dict[str, str]) -> None:
     try:
         subprocess.run(
@@ -90,6 +139,12 @@ def build_command(repo_root: Path, outdir: Path, env: dict[str, str]) -> None:
         )
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ReleaseGateError("release build command failed") from exc
+    try:
+        epoch = int(env["SOURCE_DATE_EPOCH"])
+    except (KeyError, ValueError) as exc:
+        raise ReleaseGateError("source_date_epoch is missing from the build environment") from exc
+    for sdist in sorted(outdir.glob("*.tar.gz")):
+        normalize_sdist(sdist, epoch)
 
 
 def build_reproducibly(
