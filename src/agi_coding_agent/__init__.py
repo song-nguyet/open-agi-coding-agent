@@ -7,6 +7,7 @@ from .benchmark import BenchmarkCase, BenchmarkReport, BenchmarkRunner
 from .checkpoint import Checkpoint, CheckpointError, WorkspaceCheckpoint
 from .coding_tools import workspace_registry
 from .config import Settings
+from .context import ContextAssembler, ContextPacket
 from .execution import (
     ExecutionCase,
     ExecutionCheck,
@@ -93,6 +94,8 @@ __all__ = [
     "BoundedRuntime",
     "Checkpoint",
     "CheckpointError",
+    "ContextAssembler",
+    "ContextPacket",
     "DockerSandbox",
     "DraftPreview",
     "DryRunProvider",
