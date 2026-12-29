@@ -43,14 +43,19 @@ jobs:
           python scripts/run_best_of_n.py --help
           python scripts/approve_memory_candidate.py --help
           python scripts/run_execution_eval.py --help
+          python scripts/run_execution_smoke.py --help
       - name: Planning benchmark smoke test
         run: python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing --fail-on-failure --output build/benchmark-report.json
+      - name: Execution grading smoke test
+        run: python scripts/run_execution_smoke.py --fail-on-failure --output build/execution-smoke-report.json
       - name: Upload benchmark report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-report-py${{ matrix.python-version }}
-          path: build/benchmark-report.json
+          path: |
+            build/benchmark-report.json
+            build/execution-smoke-report.json
           if-no-files-found: error
 
   package:
