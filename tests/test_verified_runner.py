@@ -186,3 +186,44 @@ def test_verified_result_export(tmp_path: Path) -> None:
     assert payload["schema_version"] == 1
     assert payload["status"] == "passed"
     assert payload["attempts"][0]["verification_passed"] is False
+
+
+def test_verified_runner_redacts_check_output_and_feedback(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+
+    class DoneProvider:
+        def __init__(self) -> None:
+            self.prompts: list[str] = []
+
+        def complete(self, task, context):
+            del context
+            self.prompts.append(task.prompt)
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = DoneProvider()
+    runner = VerifiedCodingRunner(
+        workspace=workspace,
+        provider=provider,
+        policy=_policy(),
+        sandbox_factory=LocalSandbox,
+        checkpoints_dir=tmp_path / "checkpoints",
+        verify_commands=[
+            VerifyCommand(
+                "leak",
+                (
+                    "python",
+                    "-c",
+                    "print('token=super-secret-value'); raise SystemExit(1)",
+                ),
+            )
+        ],
+        max_attempts=2,
+    )
+    result = runner.run("Fix calc")
+    assert result.status == "failed"
+    output = result.attempts[0].checks[0].output
+    assert "super-secret-value" not in output
+    assert "[REDACTED]" in output
+    assert "super-secret-value" not in json.dumps(result.to_dict())
+    assert all("super-secret-value" not in prompt for prompt in provider.prompts)
+    assert "[REDACTED]" in provider.prompts[1]

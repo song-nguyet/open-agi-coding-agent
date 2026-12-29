@@ -13,6 +13,7 @@ from .execution import ExecutionTask, SandboxFactory, Solver, agent_solver
 from .policy import Policy
 from .provider import ModelProvider
 from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
+from .tracing import redact
 
 MAX_FEEDBACK_CHARS = 4_000
 MAX_CHECK_OUTPUT_CHARS = 2_000
@@ -130,11 +131,11 @@ class VerifiedCodingRunner:
             checks.append(
                 VerificationCheck(
                     command.name,
-                    command.argv,
+                    tuple(redact(part, 4096) for part in command.argv),
                     result.returncode == 0 and not result.timed_out,
                     result.returncode,
                     result.timed_out,
-                    result.output[:MAX_CHECK_OUTPUT_CHARS],
+                    redact(result.output, MAX_CHECK_OUTPUT_CHARS),
                 )
             )
         return tuple(checks)

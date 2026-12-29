@@ -18,6 +18,7 @@ from .policy import Policy
 from .provider import ModelProvider
 from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
 from .tools import WorkspaceTools
+from .tracing import redact
 
 MAX_CHECK_OUTPUT_CHARS = 2_000
 
@@ -270,19 +271,22 @@ class ExecutionRunner:
                         if prefix == "hidden" and task.hidden_files is not None:
                             shutil.copytree(task.hidden_files, workspace, dirs_exist_ok=True)
                         for index, argv in enumerate(group, 1):
+                            safe_argv = tuple(redact(part, 4096) for part in argv)
                             try:
                                 result = sandbox.run(list(argv))
                                 check = ExecutionCheck(
                                     f"{prefix}-{index}",
-                                    argv,
+                                    safe_argv,
                                     result.returncode == 0 and not result.timed_out,
                                     result.returncode,
                                     result.timed_out,
-                                    result.output[:MAX_CHECK_OUTPUT_CHARS],
+                                    redact(result.output, MAX_CHECK_OUTPUT_CHARS),
                                 )
                             except Exception as exc:  # noqa: BLE001 - record sandbox failure
                                 failure_code = type(exc).__name__
-                                check = ExecutionCheck(f"{prefix}-{index}", argv, False, None, False, "")
+                                check = ExecutionCheck(
+                                    f"{prefix}-{index}", safe_argv, False, None, False, ""
+                                )
                             checks.append(check)
                 resolved = failure_code is None and bool(checks) and all(c.passed for c in checks)
                 regressed: bool | None = None

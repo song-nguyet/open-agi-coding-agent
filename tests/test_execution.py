@@ -264,6 +264,28 @@ def test_solver_metrics_reject_invalid_values() -> None:
         SolverMetrics(safety_violations=-1)
 
 
+def test_execution_redacts_hidden_check_output(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionRunner, load_execution_tasks
+
+    task_dir = tmp_path / "leak"
+    fixture = task_dir / "fixture"
+    fixture.mkdir(parents=True)
+    (fixture / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+    payload = {
+        "task_id": "leak",
+        "prompt": "Check output redaction",
+        "hidden_tests": [
+            ["python", "-c", "print('token=super-secret-value'); raise SystemExit(1)"]
+        ],
+    }
+    (task_dir / "task.json").write_text(json.dumps(payload), encoding="utf-8")
+    tasks = load_execution_tasks(tmp_path)
+    report = ExecutionRunner(LocalSandbox).run(tasks, lambda task, workspace: None)
+    dumped = json.dumps(report.to_dict())
+    assert "super-secret-value" not in dumped
+    assert "[REDACTED]" in report.cases[0].checks[0].output
+
+
 def test_execution_rejects_solver_created_startup_hooks(tmp_path: Path) -> None:
     from agi_coding_agent.execution import ExecutionRunner, load_execution_tasks
 
