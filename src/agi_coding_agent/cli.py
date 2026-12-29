@@ -12,7 +12,10 @@ from . import __version__
 from .agent import Agent
 from .coding_tools import workspace_registry
 from .config import ConfigurationError, Settings
+from .context import ContextAssembler
 from .github_draft import IssueInput, preview_from_issue
+from .index import RepositoryIndex
+from .memory import MemoryStore
 from .models import Task
 from .policy import Policy
 from .provider import ModelProvider, create_provider_from_env
@@ -35,6 +38,9 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--json", action="store_true", help="Emit structured JSON")
     run.add_argument("--allow-write", action="store_true", help="Grant workspace file write tools")
     run.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tools")
+    run.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
+    run.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
+    run.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     draft = subparsers.add_parser("draft-preview", help="Preview a draft PR payload without network access")
     draft.add_argument("repository", help="GitHub owner/name")
     draft.add_argument("issue_number", type=int)
@@ -75,10 +81,24 @@ def main(argv: list[str] | None = None) -> int:
             if args.allow_write or args.allow_shell:
                 policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
                 tools = workspace_registry(WorkspaceTools(Path(workspace), policy), extended=True)
+            prompt = args.prompt
+            memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
+            repository_index = None
+            if args.index_file is not None:
+                repository_index = RepositoryIndex.load(args.index_file)
+            elif args.build_index:
+                repository_index = RepositoryIndex.build(Path(workspace))
+            if memory_store is not None or repository_index is not None:
+                packet = ContextAssembler(
+                    memory_store=memory_store,
+                    repository_index=repository_index,
+                ).build(args.prompt, Path(workspace))
+                if packet.text:
+                    prompt = f"{args.prompt}\n\n{packet.text}"
             result = Agent(
                 max_steps=settings.max_steps,
                 timeout_seconds=settings.timeout_seconds,
-            ).run(Task(prompt=args.prompt, workspace=workspace), provider=provider, tools=tools, policy=policy)
+            ).run(Task(prompt=prompt, workspace=workspace), provider=provider, tools=tools, policy=policy)
             if args.json:
                 print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
             else:

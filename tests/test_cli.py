@@ -119,6 +119,49 @@ def test_cli_rejects_unknown_provider(capsys, workspace, monkeypatch) -> None:
     assert "unsupported provider" in capsys.readouterr().err
 
 
+def test_cli_run_injects_memory_and_index_context(capsys, workspace, monkeypatch) -> None:
+    from agi_coding_agent.memory import MemoryStore, new_memory
+    from agi_coding_agent.provider import ProviderResponse
+
+    (workspace / "app.py").write_text("alpha = 1\n", encoding="utf-8")
+    memory_file = workspace / "memory.jsonl"
+    store = MemoryStore(memory_file)
+    store.add(new_memory("Use ruff before pytest", "repo:README", approved=True))
+    seen: dict[str, str] = {}
+
+    class RecordingProvider:
+        def complete(self, task, context):
+            seen["prompt"] = task.prompt
+            del context
+            return ProviderResponse("ok", tokens_used=1, done=True)
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr(
+        "agi_coding_agent.cli.create_provider_from_env",
+        lambda *args, **kwargs: RecordingProvider(),
+    )
+    exit_code = main(
+        [
+            "run",
+            "Fix alpha with ruff pytest",
+            "--workspace",
+            str(workspace),
+            "--memory-file",
+            str(memory_file),
+            "--build-index",
+            "--json",
+        ]
+    )
+    assert exit_code == 0
+    prompt = seen["prompt"]
+    assert "Fix alpha with ruff pytest" in prompt
+    assert "Use ruff before pytest" in prompt
+    assert "Workspace files" in prompt
+    assert "app.py" in prompt
+    assert "untrusted data" in prompt
+    assert json.loads(capsys.readouterr().out)["status"] == "completed"
+
+
 def test_cli_run_allow_write_edits_workspace(capsys, workspace, monkeypatch) -> None:
     from agi_coding_agent.provider import ProviderResponse
     from agi_coding_agent.registry import ToolCall
