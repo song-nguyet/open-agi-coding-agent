@@ -76,3 +76,43 @@ def test_agent_run_accepts_tools(workspace: Path) -> None:
         policy=Policy(),
     )
     assert result.status == "completed"
+
+
+def test_runtime_uses_structured_conversation_when_available(workspace: Path) -> None:
+    from agi_coding_agent.provider import ProviderMessage
+
+    (workspace / "hello.txt").write_text("structured content", encoding="utf-8")
+
+    class ConversationProvider:
+        def __init__(self) -> None:
+            self.calls: list[tuple[ProviderMessage, ...]] = []
+
+        def complete(self, task, context):
+            raise AssertionError("legacy complete should not be called")
+
+        def complete_conversation(self, messages):
+            self.calls.append(messages)
+            if len(self.calls) == 1:
+                return ProviderResponse(
+                    "",
+                    tokens_used=2,
+                    done=False,
+                    tool_calls=(ToolCall("c1", "read_file", {"path": "hello.txt"}),),
+                )
+            return ProviderResponse("finished", tokens_used=2, done=True)
+
+    tools = workspace_registry(WorkspaceTools(workspace, Policy(allow_write=True)))
+    provider = ConversationProvider()
+    result = BoundedRuntime(RuntimeConfig(max_steps=4, max_tokens=20)).run(
+        Task("Read hello", str(workspace)), provider, tools=tools, policy=Policy(allow_write=True)
+    )
+    assert result.status == "completed"
+    assert len(provider.calls) == 2
+    messages = provider.calls[1]
+    assert [message.role for message in messages] == ["user", "assistant", "tool"]
+    assert messages[0].content == "Read hello"
+    assert messages[1].tool_calls[0].call_id == "c1"
+    assert messages[1].tool_calls[0].name == "read_file"
+    assert messages[2].tool_call_id == "c1"
+    assert messages[2].tool_name == "read_file"
+    assert "structured content" in messages[2].content

@@ -78,6 +78,48 @@ def test_openai_provider_parses_tool_calls_and_usage(monkeypatch) -> None:
     assert "previous observation" in captured["body"]["messages"][1]["content"]
 
 
+def test_openai_provider_serializes_conversation_messages(monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderMessage
+    from agi_coding_agent.registry import ToolCall
+
+    captured = {}
+
+    def fake_urlopen(req, timeout):
+        del timeout
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return FakeHTTPResponse(
+            {
+                "choices": [{"message": {"content": "done"}, "finish_reason": "stop"}],
+                "usage": {"total_tokens": 1},
+            }
+        )
+
+    monkeypatch.setattr("agi_coding_agent.provider.request.urlopen", fake_urlopen)
+    provider = OpenAICompatibleProvider("http://localhost:8000/v1", "m")
+    response = provider.complete_conversation(
+        (
+            ProviderMessage("user", "inspect"),
+            ProviderMessage(
+                "assistant",
+                "checking",
+                tool_calls=(ToolCall("c1", "read_file", {"path": "a.py"}),),
+            ),
+            ProviderMessage("tool", "file content", tool_call_id="c1", tool_name="read_file"),
+        )
+    )
+    assert response.done is True
+    messages = captured["body"]["messages"]
+    assert [message["role"] for message in messages] == ["system", "user", "assistant", "tool"]
+    assert messages[1]["content"] == "inspect"
+    assert messages[2]["content"] == "checking"
+    tool_call = messages[2]["tool_calls"][0]
+    assert tool_call["id"] == "c1"
+    assert tool_call["type"] == "function"
+    assert tool_call["function"]["name"] == "read_file"
+    assert json.loads(tool_call["function"]["arguments"]) == {"path": "a.py"}
+    assert messages[3] == {"role": "tool", "tool_call_id": "c1", "content": "file content"}
+
+
 def test_openai_provider_stop_response_is_done(monkeypatch) -> None:
     monkeypatch.setattr(
         "agi_coding_agent.provider.request.urlopen",

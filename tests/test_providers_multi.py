@@ -136,6 +136,91 @@ def test_anthropic_provider_parses_text_and_tool_calls(monkeypatch) -> None:
     assert captured["body"]["tools"][0]["input_schema"] == schema
 
 
+def test_anthropic_provider_serializes_conversation_messages(monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderMessage
+    from agi_coding_agent.registry import ToolCall
+
+    captured = {}
+
+    def fake_urlopen(req, timeout):
+        del timeout
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return FakeResponse(
+            {
+                "content": [{"type": "text", "text": "done"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            }
+        )
+
+    monkeypatch.setattr("agi_coding_agent.provider.request.urlopen", fake_urlopen)
+    provider = AnthropicProvider("sk-ant", "claude-test")
+    provider.complete_conversation(
+        (
+            ProviderMessage("user", "inspect"),
+            ProviderMessage(
+                "assistant",
+                "checking",
+                tool_calls=(ToolCall("c1", "read_file", {"path": "a.py"}),),
+            ),
+            ProviderMessage("tool", "file content", tool_call_id="c1", tool_name="read_file"),
+        )
+    )
+    messages = captured["body"]["messages"]
+    assert [message["role"] for message in messages] == ["user", "assistant", "user"]
+    assert messages[0]["content"] == "inspect"
+    assert messages[1]["content"] == [
+        {"type": "text", "text": "checking"},
+        {"type": "tool_use", "id": "c1", "name": "read_file", "input": {"path": "a.py"}},
+    ]
+    assert messages[2]["content"] == [
+        {"type": "tool_result", "tool_use_id": "c1", "content": "file content"}
+    ]
+
+
+def test_gemini_provider_serializes_conversation_messages(monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderMessage
+    from agi_coding_agent.registry import ToolCall
+
+    captured = {}
+
+    def fake_urlopen(req, timeout):
+        del timeout
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return FakeResponse(
+            {
+                "candidates": [
+                    {"content": {"parts": [{"text": "done"}]}, "finishReason": "STOP"}
+                ],
+                "usageMetadata": {"totalTokenCount": 1},
+            }
+        )
+
+    monkeypatch.setattr("agi_coding_agent.provider.request.urlopen", fake_urlopen)
+    provider = GeminiProvider("gem-key", "gemini-test")
+    provider.complete_conversation(
+        (
+            ProviderMessage("user", "inspect"),
+            ProviderMessage(
+                "assistant",
+                "checking",
+                tool_calls=(ToolCall("c1", "read_file", {"path": "a.py"}),),
+            ),
+            ProviderMessage("tool", "file content", tool_call_id="c1", tool_name="read_file"),
+        )
+    )
+    contents = captured["body"]["contents"]
+    assert [item["role"] for item in contents] == ["user", "model", "user"]
+    assert contents[0]["parts"] == [{"text": "inspect"}]
+    assert contents[1]["parts"] == [
+        {"text": "checking"},
+        {"functionCall": {"name": "read_file", "args": {"path": "a.py"}}},
+    ]
+    assert contents[2]["parts"] == [
+        {"functionResponse": {"name": "read_file", "response": {"output": "file content"}}}
+    ]
+
+
 def test_gemini_provider_parses_text_and_function_call(monkeypatch) -> None:
     captured = {}
 

@@ -5,11 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from threading import Event as ThreadEvent
 from time import monotonic
-from typing import Any
+from typing import Any, Protocol, cast
 
 from .models import Event, Task
 from .policy import Policy
-from .provider import DryRunProvider, ModelProvider, ProviderResponse
+from .provider import DryRunProvider, ModelProvider, ProviderMessage, ProviderResponse
 from .registry import ToolRegistry
 from .tracing import redact
 
@@ -18,6 +18,11 @@ MAX_OBSERVATION_CHARS = 8_000
 
 class RuntimeLimitError(RuntimeError):
     """Raised when a task exceeds a configured runtime budget."""
+
+
+class _ConversationProvider(Protocol):
+    def complete_conversation(self, messages: tuple[ProviderMessage, ...]) -> ProviderResponse:
+        ...
 
 
 @dataclass
@@ -69,6 +74,12 @@ class BoundedRuntime:
         cancel_event = cancel_event or ThreadEvent()
         active_policy = policy or Policy()
         state = AgentState(task_id=task.task_id)
+        conversation = (
+            cast(_ConversationProvider, provider)
+            if callable(getattr(provider, "complete_conversation", None))
+            else None
+        )
+        messages: list[ProviderMessage] = [ProviderMessage("user", task.prompt)]
         started = monotonic()
         last_response = ""
         while not state.completed:
@@ -79,7 +90,10 @@ class BoundedRuntime:
                 raise RuntimeLimitError("task exceeded timeout budget")
             if state.step_count >= self.config.max_steps:
                 raise RuntimeLimitError("task exceeded step budget")
-            response: ProviderResponse = provider.complete(task, state.context)
+            if conversation is not None:
+                response: ProviderResponse = conversation.complete_conversation(tuple(messages))
+            else:
+                response = provider.complete(task, state.context)
             if response.tokens_used < 0:
                 raise ValueError("provider returned a negative token count")
             if state.tokens_used + response.tokens_used > self.config.max_tokens:
@@ -89,6 +103,10 @@ class BoundedRuntime:
             last_response = response.text
             if response.text:
                 state.context = (state.context + "\n" + response.text).strip()
+            if conversation is not None:
+                messages.append(
+                    ProviderMessage("assistant", response.text, response.tool_calls)
+                )
             state.events.append(
                 Event(
                     "provider.completed",
@@ -116,6 +134,15 @@ class BoundedRuntime:
                             )
                         )
                     state.context = (state.context + "\nObservation: " + observation).strip()
+                    if conversation is not None:
+                        messages.append(
+                            ProviderMessage(
+                                "tool",
+                                observation,
+                                tool_call_id=call.call_id,
+                                tool_name=call.name,
+                            )
+                        )
             state.completed = response.done and not response.tool_calls
         state.events.append(Event("task.completed", "Task completed within configured budgets"))
         return RuntimeResult(task.task_id, "completed", last_response, state)
