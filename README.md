@@ -56,6 +56,7 @@ Task -> Planner -> Executor -> Verifier -> Evaluation
 - `draft-preview` produces a local GitHub draft payload and fingerprint without network access. Submission requires an operator approval and network policy; no push, merge, or ready-for-review endpoint exists.
 - `ExperimentRunner` exports hashes and aggregate metadata, not prompts or raw outputs.
 - `OpenAICompatibleProvider` calls a chat-completions endpoint with timeout, retries, token accounting, and tool-call parsing; `DockerSandbox` provides a no-network, read-only container boundary; `workspace_registry` binds read/write/shell tools to policy grants.
+- `ExecutionRunner` grades isolated fixtures with hidden tests run in a sandbox and exports deterministic execution reports.
 - `docs/strategy/super-agi-roadmap.md` documents the measurable path from harness to evaluation-driven, supervised self-improvement.
 - `COMPATIBILITY.md` documents API expectations and the evidence required before v1.0.
 

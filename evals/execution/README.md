@@ -12,6 +12,19 @@ Each future task directory should contain:
 - `policy` — explicit capabilities (read/write/shell/network);
 - `license` / provenance metadata.
 
-Grading is planned through `DockerSandbox` (`--network none`, read-only root,
-workspace mount) and trusted task verifiers. No real task is claimed as passing
-until this runner and hidden-test grading are implemented in Phase 1.
+Implemented layout (`src/agi_coding_agent/execution.py`):
+
+```text
+task-dir/
+  task.json        # {"task_id", "prompt", "hidden_tests": [["python", "-c", "..."]]}
+  fixture/         # copied into a temporary workspace for the solver
+  hidden/          # copied in only after the solver finishes
+```
+
+`ExecutionRunner` copies each fixture to a temporary workspace, runs the solver,
+copies hidden files in afterwards, and grades commands through an injected
+sandbox (`DockerSandbox` by default: `--network none`, read-only root, workspace
+mount). It isolates solver and sandbox failures per task, exports a deterministic
+JSON report (`schema_version: 1`, `evaluation_mode: "execution"`), and never
+includes raw exception messages. Real benchmark tasks and hidden-test licensing
+are still Phase 1 deliverables.

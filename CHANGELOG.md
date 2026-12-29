@@ -8,6 +8,7 @@
 - Added a security review checklist and release evidence workflow notes.
 - Hardened benchmark CI gating (`--fail-on-failure` + artifact upload), evaluation payload validation, generator cleanup, and branch/repository ref validation.
 - Added Phase 0 execution foundation: OpenAI-compatible provider with tool-call parsing, bounded tool loop, Docker sandbox adapter, policy-bound workspace registry, CLI provider config, execution-eval scaffold, and Super AGI strategy roadmap.
+- Added `ExecutionRunner` and `ExecutionTask`: isolated fixture copy, hidden-test grading through an injected sandbox, per-task failure isolation, and deterministic execution reports.
 
 ## 0.1.0-dev0
 
