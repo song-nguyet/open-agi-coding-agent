@@ -70,3 +70,113 @@ def test_memory_candidates_export_is_deterministic(tmp_path: Path) -> None:
     assert payload["schema_version"] == 1
     assert payload["total"] == 1
     assert payload["candidates"][0]["approved"] is False
+
+
+def test_memory_candidate_promotion_requires_exact_approval(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from agi_coding_agent.memory import MemoryStore
+    from agi_coding_agent.memory_mining import (
+        MemoryPromotionApproval,
+        memory_candidate_fingerprint,
+        promote_memory_candidate,
+    )
+
+    candidate = mine_memory_candidates((_record("t1", "failed", "AssertionError"),), min_support=1)[0]
+    fingerprint = memory_candidate_fingerprint(candidate)
+    assert memory_candidate_fingerprint(candidate) == fingerprint
+    changed = replace(candidate, content=candidate.content + " updated")
+    assert memory_candidate_fingerprint(changed) != fingerprint
+
+    store = MemoryStore(tmp_path / "memory.jsonl")
+    with pytest.raises(PermissionError):
+        promote_memory_candidate(
+            candidate, MemoryPromotionApproval("wrong", "reviewer"), store
+        )
+    with pytest.raises(PermissionError):
+        promote_memory_candidate(candidate, MemoryPromotionApproval(fingerprint, " "), store)
+    assert store.approved() == ()
+
+    record = promote_memory_candidate(
+        candidate,
+        MemoryPromotionApproval(fingerprint, "reviewer"),
+        store,
+        expires_at="2030-01-01T00:00:00+00:00",
+    )
+    assert record.approved is True
+    assert record.content == candidate.content
+    assert record.source == candidate.source
+    assert record.expires_at == "2030-01-01T00:00:00+00:00"
+    assert store.approved() == (record,)
+    with pytest.raises(ValueError):
+        promote_memory_candidate(
+            candidate, MemoryPromotionApproval(fingerprint, "reviewer"), store
+        )
+
+
+def test_approve_memory_candidate_script_lists_and_approves(tmp_path: Path, monkeypatch, capsys) -> None:
+    import sys
+
+    from agi_coding_agent.memory import MemoryStore
+    from agi_coding_agent.memory_mining import (
+        export_memory_candidates,
+        memory_candidate_fingerprint,
+    )
+    from scripts import approve_memory_candidate
+
+    candidate = mine_memory_candidates((_record("t1", "failed", "AssertionError"),), min_support=1)[0]
+    candidates_file = tmp_path / "candidates.json"
+    export_memory_candidates((candidate,), candidates_file)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["approve_memory_candidate.py", "--candidates", str(candidates_file), "--list"],
+    )
+    assert approve_memory_candidate.main() == 0
+    listing = capsys.readouterr().out
+    fingerprint = memory_candidate_fingerprint(candidate)
+    assert candidate.candidate_id in listing
+    assert fingerprint in listing
+
+    memory_file = tmp_path / "memory.jsonl"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "approve_memory_candidate.py",
+            "--candidates",
+            str(candidates_file),
+            "--memory-file",
+            str(memory_file),
+            "--candidate-id",
+            candidate.candidate_id,
+            "--operator",
+            "reviewer",
+            "--fingerprint",
+            "wrong",
+        ],
+    )
+    assert approve_memory_candidate.main() == 2
+    assert "error:" in capsys.readouterr().err
+    assert MemoryStore(memory_file).approved() == ()
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "approve_memory_candidate.py",
+            "--candidates",
+            str(candidates_file),
+            "--memory-file",
+            str(memory_file),
+            "--candidate-id",
+            candidate.candidate_id,
+            "--operator",
+            "reviewer",
+            "--fingerprint",
+            fingerprint,
+        ],
+    )
+    assert approve_memory_candidate.main() == 0
+    assert len(MemoryStore(memory_file).approved()) == 1
+    capsys.readouterr()

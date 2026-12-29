@@ -31,8 +31,12 @@ from .memory import MemoryRecord, MemoryStore, new_memory
 from .memory_mining import (
     MemoryCandidate,
     MemoryMiningError,
+    MemoryPromotionApproval,
     export_memory_candidates,
+    load_memory_candidates,
+    memory_candidate_fingerprint,
     mine_memory_candidates,
+    promote_memory_candidate,
 )
 from .models import Task
 from .multi_agent import (
@@ -139,6 +143,7 @@ __all__ = [
     "IssueInput",
     "MemoryCandidate",
     "MemoryMiningError",
+    "MemoryPromotionApproval",
     "MemoryRecord",
     "MemoryStore",
     "ModelProvider",
@@ -191,11 +196,14 @@ __all__ = [
     "create_record",
     "export_memory_candidates",
     "load_execution_tasks",
+    "load_memory_candidates",
     "mcnemar_exact_p",
+    "memory_candidate_fingerprint",
     "mine_failures",
     "mine_memory_candidates",
     "new_memory",
     "preview_from_issue",
+    "promote_memory_candidate",
     "promote_skill",
     "promotion_fingerprint",
     "records_from_execution_report",
