@@ -9,7 +9,6 @@ from typing import Protocol
 
 from .models import Event
 
-
 _SECRET_PATTERN = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization)(\s*[=:]\s*)([^\s,;]+)")
 _SECRET_KEY_PATTERN = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization)")
 

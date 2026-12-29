@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from .evaluation import EvaluationTask
 
@@ -41,7 +41,7 @@ class ExperimentRunner:
             raise ValueError("unknown experiment strategy")
         output = self.strategies[strategy_id].run(task)
         if not isinstance(output, str):
-            raise ValueError("strategy output must be text")
+            raise TypeError("strategy output must be text")
         bounded = output[:16_000]
         return ExperimentResult(
             experiment_id,

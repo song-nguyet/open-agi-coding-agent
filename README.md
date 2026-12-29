@@ -43,6 +43,9 @@ Task -> Planner -> Executor -> Verifier -> Evaluation
 - `evals/` — benchmark task format and evaluation notes
 - `docs/` — architecture and contributor documentation
 - `COMPATIBILITY.md` — API/CLI compatibility and release gates
+- `SECURITY_REVIEW_CHECKLIST.md` — evidence-linked security gate
+- `RELEASE_CANDIDATE.md` — current release evidence and procedure
+- `CHANGELOG.md` — release history
 - `.github/` — CI, issue templates, and pull-request guidance
 
 ## M4–M8 foundations
@@ -58,6 +61,7 @@ Example offline draft preview:
 
 ```bash
 agi-coding-agent draft-preview owner/repo 42 "Investigate issue" agent/issue-42 --body "Context supplied by the maintainer"
+python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing
 ```
 
 See [M4–M8 architecture notes](docs/architecture/m4-m8.md) for boundaries and current limitations.

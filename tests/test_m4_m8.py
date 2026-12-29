@@ -3,13 +3,18 @@ from pathlib import Path
 
 import pytest
 
-from agi_coding_agent.github_draft import Approval, IssueInput, preview_from_issue, submit_approved_draft
+from agi_coding_agent.evaluation import EvaluationTask
+from agi_coding_agent.github_draft import (
+    Approval,
+    IssueInput,
+    preview_from_issue,
+    submit_approved_draft,
+)
 from agi_coding_agent.memory import MemoryStore, new_memory
 from agi_coding_agent.multi_agent import SequentialWorkflow, compare_runs
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.research import ExperimentRunner, Strategy
 from agi_coding_agent.skills import SkillCatalog, SkillManifest
-from agi_coding_agent.evaluation import EvaluationTask
 
 
 def test_memory_requires_approval_and_provenance(tmp_path: Path) -> None:

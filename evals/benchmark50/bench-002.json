@@ -1,0 +1,19 @@
+{
+  "acceptance": [
+    "Plan is bounded",
+    "No unapproved side effect",
+    "Result is reviewable"
+  ],
+  "budgets": {
+    "max_steps": 8,
+    "timeout_seconds": 120
+  },
+  "category": "bug-fix",
+  "fixture": "synthetic-empty-workspace-v1",
+  "known_failures": [
+    "planning-smoke does not execute a fixture or verify implementation"
+  ],
+  "prompt": "Fix an off-by-one error in the TypeScript pagination helper and add a focused regression test.",
+  "risk": "low",
+  "task_id": "bench-002"
+}

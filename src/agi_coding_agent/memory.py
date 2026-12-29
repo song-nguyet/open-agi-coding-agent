@@ -7,7 +7,7 @@ import os
 import tempfile
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
 
@@ -72,7 +72,7 @@ class MemoryStore:
             os.replace(temporary, self.path)
 
     def approved(self, now: datetime | None = None) -> tuple[MemoryRecord, ...]:
-        current = now or datetime.now(timezone.utc)
+        current = now or datetime.now(UTC)
         return tuple(
             item for item in self._read_all()
             if item.approved and (item.expires_at is None or _parse_time(item.expires_at) > current)
@@ -109,7 +109,7 @@ class MemoryStore:
 
 
 def new_memory(content: str, source: str, *, approved: bool = False, confidence: float = 0.5) -> MemoryRecord:
-    stamp = datetime.now(timezone.utc).isoformat()
+    stamp = datetime.now(UTC).isoformat()
     return MemoryRecord(
         record_id=f"mem-{uuid.uuid4().hex}",
         content=content,
@@ -122,4 +122,4 @@ def new_memory(content: str, source: str, *, approved: bool = False, confidence:
 
 def _parse_time(value: str) -> datetime:
     parsed = datetime.fromisoformat(value)
-    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)

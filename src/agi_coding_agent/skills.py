@@ -20,7 +20,7 @@ class SkillManifest:
     evaluation_refs: tuple[str, ...]
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SkillManifest":
+    def from_dict(cls, data: dict[str, Any]) -> SkillManifest:
         required = ("skill_id", "version", "summary", "inputs", "outputs", "permissions", "evaluation_refs")
         if any(key not in data for key in required):
             raise ValueError("skill manifest is missing required fields")
@@ -37,12 +37,12 @@ class SkillManifest:
         return cls(skill_id, version, summary, *[tuple(items) for items in collections])
 
     @classmethod
-    def load(cls, path: Path) -> "SkillManifest":
+    def load(cls, path: Path) -> SkillManifest:
         if path.stat().st_size > 64_000:
             raise ValueError("skill manifest exceeds size limit")
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError("skill manifest must be a JSON object")
+            raise TypeError("skill manifest must be a JSON object")
         return cls.from_dict(data)
 
 

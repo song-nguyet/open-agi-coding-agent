@@ -27,4 +27,9 @@ jobs:
       - name: Tests
         run: pytest
       - name: CLI smoke test
-        run: python -m agi_coding_agent --help
+        run: |
+          python -m agi_coding_agent --help
+          python -m agi_coding_agent --version
+          python -m agi_coding_agent draft-preview owner/repo 1 "CI smoke" agent/ci --body "offline"
+      - name: Planning benchmark smoke test
+        run: python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing --output build/benchmark-report.json

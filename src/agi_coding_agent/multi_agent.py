@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from threading import Event
 from time import monotonic
-from typing import Callable
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,7 @@ class SequentialWorkflow:
                 output = runner(role, previous)
                 if not isinstance(output, str):
                     raise TypeError("role output must be text")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - isolate role failure and redact details
                 results.append(RoleResult(role, f"failed: {type(exc).__name__}", monotonic() - role_started, False))
                 return WorkflowResult(task_id, tuple(results), monotonic() - started, False, "role_failure")
             previous = output[: self.budget.max_output_chars]

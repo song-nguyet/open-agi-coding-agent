@@ -19,7 +19,7 @@ class Settings:
     workspace: Path = Path(".")
 
     @classmethod
-    def from_env(cls, environ: dict[str, str] | None = None) -> "Settings":
+    def from_env(cls, environ: dict[str, str] | None = None) -> Settings:
         values = os.environ if environ is None else environ
         provider = values.get("AGI_MODEL_PROVIDER", "none").strip() or "none"
         max_steps = _bounded_int(values.get("AGI_MAX_STEPS", "8"), "AGI_MAX_STEPS", 1, 128)

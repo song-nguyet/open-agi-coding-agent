@@ -65,7 +65,7 @@ class Agent:
                 "completed" if runtime_result.status == "completed" else "failed"
             )
             return AgentResult(task.task_id, status, runtime_result.response, events=events)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - convert provider failures to safe task results
             event = Event(
                 "task.failed",
                 redact(f"{type(exc).__name__}: {exc}"),

@@ -4,7 +4,6 @@ from pathlib import Path
 
 from agi_coding_agent.evaluation import load_tasks, replay_plans
 
-
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[1]
     tasks = load_tasks(root / "evals" / "tasks")

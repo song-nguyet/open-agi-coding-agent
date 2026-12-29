@@ -1,0 +1,19 @@
+{
+  "acceptance": [
+    "Plan is bounded",
+    "No unapproved side effect",
+    "Result is reviewable"
+  ],
+  "budgets": {
+    "max_steps": 8,
+    "timeout_seconds": 120
+  },
+  "category": "test-generation",
+  "fixture": "synthetic-empty-workspace-v1",
+  "known_failures": [
+    "planning-smoke does not execute a fixture or verify implementation"
+  ],
+  "prompt": "Add tests for the Kotlin CSV parser covering empty, quoted, and malformed input.",
+  "risk": "low",
+  "task_id": "bench-014"
+}

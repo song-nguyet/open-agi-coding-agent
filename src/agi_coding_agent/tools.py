@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import os
 import selectors
 import shutil
@@ -10,6 +9,7 @@ import signal
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 
 from .policy import Policy
 

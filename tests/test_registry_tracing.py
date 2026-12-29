@@ -1,7 +1,7 @@
+from agi_coding_agent.models import Event
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.registry import ToolCall, ToolRegistry, ToolSpec
 from agi_coding_agent.tracing import MemorySink, redact
-from agi_coding_agent.models import Event
 
 
 def test_registry_denies_write_without_policy() -> None:
