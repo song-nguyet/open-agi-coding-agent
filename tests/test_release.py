@@ -431,3 +431,41 @@ def test_build_release_cli_rejects_invalid_inputs(tmp_path: Path, capsys) -> Non
         "--commit", COMMIT, "--source-date-epoch", "0",
     ]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_verify_release_cli_success_and_failures(tmp_path: Path, capsys) -> None:
+    from scripts.verify_release import main, verify_release
+
+    dist = make_dist(tmp_path)
+    manifest = verify_manifest(dist / MANIFEST_FILENAME, dist)
+    assert main(["--dist", str(dist), "--expected-commit", COMMIT]) == 0
+    output = capsys.readouterr().out
+    assert f"release verification passed: {VERSION} {COMMIT}" in output
+    assert verify_release(dist, expected_commit=COMMIT) == manifest
+
+    assert main(["--dist", str(dist), "--expected-commit", "b" * 40]) == 2
+    assert "error:" in capsys.readouterr().err
+    assert main(["--dist", str(dist), "--require-approval"]) == 2
+    assert "error:" in capsys.readouterr().err
+
+    pending = tmp_path / "pending.json"
+    pending.write_text(json.dumps({"schema_version": 1}), encoding="utf-8")
+    assert main(["--dist", str(dist), "--approval", str(pending)]) == 2
+    assert "error:" in capsys.readouterr().err
+    assert main(["--dist", str(dist), "--require-approval", "--approval", str(pending)]) == 2
+    assert "error:" in capsys.readouterr().err
+
+    approval = tmp_path / "approval.json"
+    approval.write_text(json.dumps(_approval_payload(manifest)), encoding="utf-8")
+    assert main([
+        "--dist", str(dist),
+        "--expected-commit", COMMIT,
+        "--require-approval",
+        "--approval", str(approval),
+    ]) == 0
+    assert "release verification passed:" in capsys.readouterr().out
+
+    wheel = dist / f"open_agi_coding_agent-{VERSION}-py3-none-any.whl"
+    wheel.write_bytes(b"tampered")
+    assert main(["--dist", str(dist)]) == 2
+    assert "error:" in capsys.readouterr().err
