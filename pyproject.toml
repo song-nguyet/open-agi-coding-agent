@@ -19,6 +19,11 @@ dev = [
   "ruff>=0.8",
   "mypy>=1.13",
 ]
+release = [
+  "build>=1.2",
+  "setuptools>=68",
+  "wheel",
+]
 
 [project.scripts]
 agi-coding-agent = "agi_coding_agent.cli:main"
