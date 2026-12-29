@@ -1,0 +1,7 @@
+{
+  "task_id": "example-fix-add",
+  "prompt": "Fix calc.add so it returns the sum of its arguments, then verify.",
+  "hidden_tests": [
+    ["python", "-c", "from calc import add; assert add(2, 3) == 5; assert add(-1, 1) == 0"]
+  ]
+}

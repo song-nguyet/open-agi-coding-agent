@@ -10,8 +10,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from .agent import Agent
+from .coding_tools import workspace_registry
 from .evaluation import EvaluationError
+from .models import Task
+from .policy import Policy
+from .provider import ModelProvider
 from .sandbox import DockerSandbox, SandboxResult
+from .tools import WorkspaceTools
 
 MAX_CHECK_OUTPUT_CHARS = 2_000
 
@@ -23,6 +29,35 @@ class SandboxRunner(Protocol):
 
 Solver = Callable[["ExecutionTask", Path], None]
 SandboxFactory = Callable[[Path], SandboxRunner]
+
+
+class AgentRunError(RuntimeError):
+    """Raised when the agent solver does not complete a task."""
+
+
+def agent_solver(
+    provider: ModelProvider,
+    *,
+    policy: Policy | None = None,
+    max_steps: int = 8,
+    max_tokens: int = 4096,
+    timeout_seconds: float = 120.0,
+) -> Solver:
+    """Build a solver that runs the bounded agent with workspace tools."""
+    active_policy = policy or Policy()
+
+    def solve(task: ExecutionTask, workspace: Path) -> None:
+        tools = workspace_registry(WorkspaceTools(workspace, active_policy))
+        result = Agent(max_steps, max_tokens, timeout_seconds).run(
+            Task(task.prompt, str(workspace), task.task_id),
+            provider=provider,
+            tools=tools,
+            policy=active_policy,
+        )
+        if result.status != "completed":
+            raise AgentRunError("agent did not complete the task")
+
+    return solve
 
 
 @dataclass(frozen=True)

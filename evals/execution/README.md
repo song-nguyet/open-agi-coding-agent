@@ -26,5 +26,14 @@ copies hidden files in afterwards, and grades commands through an injected
 sandbox (`DockerSandbox` by default: `--network none`, read-only root, workspace
 mount). It isolates solver and sandbox failures per task, exports a deterministic
 JSON report (`schema_version: 1`, `evaluation_mode: "execution"`), and never
-includes raw exception messages. Real benchmark tasks and hidden-test licensing
-are still Phase 1 deliverables.
+includes raw exception messages. `agent_solver` connects the bounded agent and
+policy-bound workspace tools to the runner. `example_fix_add/` is a synthetic
+end-to-end smoke fixture, not a benchmark claim. Run:
+
+```bash
+AGI_MODEL_BASE_URL=http://localhost:8000/v1 AGI_MODEL_NAME=your-model \
+python scripts/run_execution_eval.py --provider openai-compatible \
+  --allow-write --fail-on-failure
+```
+
+Real benchmark tasks and hidden-test licensing are still Phase 1 deliverables.
