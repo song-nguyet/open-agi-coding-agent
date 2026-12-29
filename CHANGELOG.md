@@ -31,6 +31,7 @@
 - Added structured multi-turn `ProviderMessage` conversations so runtime tool calls/results are serialized natively for OpenAI-compatible, Anthropic, and Gemini providers.
 - Added CLI `run --memory-file`, `--index-file`, and `--build-index` options that inject bounded approved memory and repository-index context into the task prompt.
 - Centralized tool-spec advertisement in `Agent.run` so CLI and direct API tool grants expose schemas to tool-aware providers consistently.
+- Added optional `Pricing` and `max_cost_usd` runtime cost budgets with split input/output token usage parsing across providers.
 - Added `SandboxedWorkspaceTools` and `agent_solver(..., sandbox_factory=...)` so agent shell calls run inside the container sandbox; execution eval script enables it by default.
 - Added privacy-minimized trajectory store (`TrajectoryStore`), execution-report recorder, deterministic failure mining with approval-gated skill candidates, and `scripts/mine_trajectories.py`.
 - Added `ABRunner` deterministic A/B experiments and approval-fingerprinted `promote_skill` manifest promotion.

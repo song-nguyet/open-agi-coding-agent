@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -23,6 +24,32 @@ class MalformedResponseError(ValueError):
 
 
 @dataclass(frozen=True)
+class Pricing:
+    """Optional USD pricing per million input/output tokens."""
+
+    input_per_million: float
+    output_per_million: float
+
+    def __post_init__(self) -> None:
+        for value in (self.input_per_million, self.output_per_million):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+            ):
+                raise ValueError("pricing values must be finite non-negative numbers")
+
+    def cost(self, input_tokens: int, output_tokens: int) -> float:
+        if input_tokens < 0 or output_tokens < 0:
+            raise ValueError("token counts must be non-negative")
+        return (
+            input_tokens * self.input_per_million
+            + output_tokens * self.output_per_million
+        ) / 1_000_000
+
+
+@dataclass(frozen=True)
 class ProviderResponse:
     """A bounded provider response; providers must report usage explicitly."""
 
@@ -30,6 +57,8 @@ class ProviderResponse:
     tokens_used: int = 0
     done: bool = True
     tool_calls: tuple[ToolCall, ...] = ()
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 @dataclass(frozen=True)
@@ -259,13 +288,21 @@ def _parse_openai_response(payload: dict[str, Any]) -> ProviderResponse:
                 arguments=arguments,
             )
         )
-    tokens = _token_count(payload.get("usage"), "total_tokens")
+    usage = payload.get("usage")
+    input_tokens = _token_count(usage, "prompt_tokens")
+    output_tokens = _token_count(usage, "completion_tokens")
+    if isinstance(usage, dict) and "total_tokens" in usage:
+        tokens = _token_count(usage, "total_tokens")
+    else:
+        tokens = input_tokens + output_tokens
     finish = choice.get("finish_reason")
     return ProviderResponse(
         text=text,
         tokens_used=tokens,
         done=bool(finish == "stop" and not calls),
         tool_calls=tuple(calls),
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
     )
 
 
@@ -391,10 +428,20 @@ def _parse_anthropic_response(payload: dict[str, Any]) -> ProviderResponse:
             if not isinstance(name, str) or not isinstance(arguments, dict):
                 raise MalformedResponseError("invalid tool_use block")
             calls.append(ToolCall(str(block.get("id") or f"call-{len(calls)}"), name, arguments))
-    tokens = _token_count(payload.get("usage"), "input_tokens", "output_tokens")
+    usage = payload.get("usage")
+    input_tokens = _token_count(usage, "input_tokens")
+    output_tokens = _token_count(usage, "output_tokens")
+    tokens = input_tokens + output_tokens
     stop = payload.get("stop_reason")
     done = not calls and stop in {None, "end_turn", "stop_sequence", "max_tokens"}
-    return ProviderResponse("".join(texts), tokens, done, tuple(calls))
+    return ProviderResponse(
+        "".join(texts),
+        tokens,
+        done,
+        tuple(calls),
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+    )
 
 
 class GeminiProvider:
@@ -525,13 +572,22 @@ def _parse_gemini_response(payload: dict[str, Any]) -> ProviderResponse:
                 raise MalformedResponseError("invalid functionCall args")
             calls.append(ToolCall(f"call-{len(calls)}", call["name"], args))
     usage = payload.get("usageMetadata")
+    input_tokens = _token_count(usage, "promptTokenCount")
+    output_tokens = _token_count(usage, "candidatesTokenCount")
     if isinstance(usage, dict) and "totalTokenCount" in usage:
         tokens = _token_count(usage, "totalTokenCount")
     else:
-        tokens = _token_count(usage, "promptTokenCount", "candidatesTokenCount")
+        tokens = input_tokens + output_tokens
     finish = candidate.get("finishReason")
     done = not calls and finish in {None, "STOP", "MAX_TOKENS"}
-    return ProviderResponse("".join(texts), tokens, done, tuple(calls))
+    return ProviderResponse(
+        "".join(texts),
+        tokens,
+        done,
+        tuple(calls),
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+    )
 
 
 @dataclass(frozen=True)

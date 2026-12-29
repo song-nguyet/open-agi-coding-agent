@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from threading import Event as ThreadEvent
 from time import monotonic
@@ -9,7 +10,7 @@ from typing import Any, Protocol, cast
 
 from .models import Event, Task
 from .policy import Policy
-from .provider import DryRunProvider, ModelProvider, ProviderMessage, ProviderResponse
+from .provider import DryRunProvider, ModelProvider, Pricing, ProviderMessage, ProviderResponse
 from .registry import ToolRegistry
 from .tracing import redact
 
@@ -32,6 +33,7 @@ class AgentState:
     task_id: str
     step_count: int = 0
     tokens_used: int = 0
+    cost_usd: float = 0.0
     context: str = ""
     events: list[Event] = field(default_factory=list)
     completed: bool = False
@@ -42,10 +44,21 @@ class RuntimeConfig:
     max_steps: int = 8
     max_tokens: int = 4096
     timeout_seconds: float = 120.0
+    max_cost_usd: float | None = None
+    pricing: Pricing | None = None
 
     def __post_init__(self) -> None:
         if self.max_steps < 1 or self.max_tokens < 1 or self.timeout_seconds <= 0:
             raise ValueError("runtime budgets must be positive")
+        if self.max_cost_usd is not None and (
+            isinstance(self.max_cost_usd, bool)
+            or not isinstance(self.max_cost_usd, (int, float))
+            or not math.isfinite(self.max_cost_usd)
+            or self.max_cost_usd < 0
+        ):
+            raise ValueError("max_cost_usd must be a finite non-negative number")
+        if self.pricing is not None and not isinstance(self.pricing, Pricing):
+            raise ValueError("pricing must be a Pricing instance")
 
 
 @dataclass(frozen=True)
@@ -96,10 +109,24 @@ class BoundedRuntime:
                 response = provider.complete(task, state.context)
             if response.tokens_used < 0:
                 raise ValueError("provider returned a negative token count")
+            if response.input_tokens < 0 or response.output_tokens < 0:
+                raise ValueError("provider returned negative split token counts")
             if state.tokens_used + response.tokens_used > self.config.max_tokens:
                 raise RuntimeLimitError("task exceeded token budget")
+            response_cost = (
+                self.config.pricing.cost(response.input_tokens, response.output_tokens)
+                if self.config.pricing is not None
+                else 0.0
+            )
+            if (
+                self.config.max_cost_usd is not None
+                and self.config.pricing is not None
+                and state.cost_usd + response_cost > self.config.max_cost_usd + 1e-12
+            ):
+                raise RuntimeLimitError("task exceeded cost budget")
             state.step_count += 1
             state.tokens_used += response.tokens_used
+            state.cost_usd += response_cost
             last_response = response.text
             if response.text:
                 state.context = (state.context + "\n" + response.text).strip()
@@ -155,5 +182,6 @@ def result_to_dict(result: RuntimeResult) -> dict[str, Any]:
         "response": result.response,
         "step_count": result.state.step_count,
         "tokens_used": result.state.tokens_used,
+        "cost_usd": result.state.cost_usd,
         "events": [event.to_dict() for event in result.state.events],
     }
