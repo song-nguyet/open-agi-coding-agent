@@ -4,6 +4,11 @@ from agi_coding_agent.registry import ToolCall, ToolRegistry, ToolSpec
 from agi_coding_agent.tracing import MemorySink, redact
 
 
+def test_tool_spec_has_default_json_object_schema() -> None:
+    spec = ToolSpec("echo", "read")
+    assert spec.parameters == {"type": "object"}
+
+
 def test_registry_denies_write_without_policy() -> None:
     registry = ToolRegistry()
     registry.register(ToolSpec("write", "write"), lambda args: str(args["value"]))

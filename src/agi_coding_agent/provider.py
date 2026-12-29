@@ -155,7 +155,7 @@ class OpenAICompatibleProvider:
                     "function": {
                         "name": spec.name,
                         "description": spec.description,
-                        "parameters": {"type": "object"},
+                        "parameters": spec.parameters,
                     },
                 }
                 for spec in self.tools
@@ -264,7 +264,7 @@ class AnthropicProvider:
                 {
                     "name": spec.name,
                     "description": spec.description,
-                    "input_schema": {"type": "object"},
+                    "input_schema": spec.parameters,
                 }
                 for spec in self.tools
             ]
@@ -355,7 +355,7 @@ class GeminiProvider:
                         {
                             "name": spec.name,
                             "description": spec.description,
-                            "parameters": {"type": "object"},
+                            "parameters": spec.parameters,
                         }
                         for spec in self.tools
                     ]

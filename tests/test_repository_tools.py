@@ -102,6 +102,18 @@ def test_search_files_argument_validation(workspace: Path) -> None:
     ).ok
 
 
+def test_workspace_tool_specs_include_argument_schemas(tmp_path: Path) -> None:
+    specs = {spec.name: spec for spec in workspace_registry(WorkspaceTools(tmp_path)).specs()}
+    assert specs["read_file"].parameters["required"] == ["path"]
+    assert specs["write_file"].parameters["required"] == ["path", "content"]
+    assert specs["search_files"].parameters["required"] == ["needle"]
+    assert specs["replace_in_file"].parameters["required"] == ["path", "old_text", "new_text"]
+    assert specs["run_shell"].parameters["required"] == ["argv"]
+    properties = specs["search_files"].parameters["properties"]
+    assert isinstance(properties, dict)
+    assert properties["needle"]["type"] == "string"
+
+
 def test_registry_lists_tool_specs_and_agent_solver_advertises_them(tmp_path: Path) -> None:
     from agi_coding_agent.execution import ExecutionTask, agent_solver
     from agi_coding_agent.provider import ProviderResponse

@@ -33,19 +33,50 @@ class WorkspaceToolset(Protocol):
         ...
 
 
+def _object_schema(
+    properties: dict[str, Any],
+    required: list[str],
+) -> dict[str, Any]:
+    return {"type": "object", "properties": properties, "required": required}
+
+
 def workspace_registry(tools: WorkspaceToolset) -> ToolRegistry:
     """Register read/write/shell workspace tools under the tools' policy."""
     registry = ToolRegistry()
     registry.register(
-        ToolSpec("read_file", "read", "Read a UTF-8 file inside the approved workspace."),
+        ToolSpec(
+            "read_file",
+            "read",
+            "Read a UTF-8 file inside the approved workspace.",
+            _object_schema({"path": {"type": "string"}}, ["path"]),
+        ),
         lambda args: tools.read_file(_string_arg(args, "path")),
     )
     registry.register(
-        ToolSpec("write_file", "write", "Atomically write a UTF-8 file inside the approved workspace."),
+        ToolSpec(
+            "write_file",
+            "write",
+            "Atomically write a UTF-8 file inside the approved workspace.",
+            _object_schema(
+                {"path": {"type": "string"}, "content": {"type": "string"}},
+                ["path", "content"],
+            ),
+        ),
         lambda args: _write(tools, args),
     )
     registry.register(
-        ToolSpec("search_files", "read", "Search workspace files for a literal string."),
+        ToolSpec(
+            "search_files",
+            "read",
+            "Search workspace files for a literal string.",
+            _object_schema(
+                {
+                    "needle": {"type": "string"},
+                    "max_hits": {"type": "integer", "minimum": 1, "maximum": 200},
+                },
+                ["needle"],
+            ),
+        ),
         lambda args: _search(tools, args),
     )
     registry.register(
@@ -53,11 +84,30 @@ def workspace_registry(tools: WorkspaceToolset) -> ToolRegistry:
             "replace_in_file",
             "write",
             "Atomically replace one unique literal text match inside a workspace file.",
+            _object_schema(
+                {
+                    "path": {"type": "string"},
+                    "old_text": {"type": "string"},
+                    "new_text": {"type": "string"},
+                },
+                ["path", "old_text", "new_text"],
+            ),
         ),
         lambda args: _replace(tools, args),
     )
     registry.register(
-        ToolSpec("run_shell", "shell", "Run an allowlisted command inside the approved workspace."),
+        ToolSpec(
+            "run_shell",
+            "shell",
+            "Run an allowlisted command inside the approved workspace.",
+            _object_schema(
+                {
+                    "argv": {"type": "array", "items": {"type": "string"}},
+                    "timeout_seconds": {"type": "number"},
+                },
+                ["argv"],
+            ),
+        ),
         lambda args: _shell(tools, args),
     )
     return registry

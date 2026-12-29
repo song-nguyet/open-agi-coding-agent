@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .policy import Policy, PolicyViolation
@@ -14,6 +14,7 @@ class ToolSpec:
     name: str
     capability: str
     description: str = ""
+    parameters: dict[str, Any] = field(default_factory=lambda: {"type": "object"})
 
 
 @dataclass(frozen=True)

@@ -112,7 +112,16 @@ def test_anthropic_provider_parses_text_and_tool_calls(monkeypatch) -> None:
         )
 
     monkeypatch.setattr("agi_coding_agent.provider.request.urlopen", fake_urlopen)
-    provider = AnthropicProvider("sk-ant", "claude-test", tools=(ToolSpec("read_file", "read", "read"),))
+    schema = {
+        "type": "object",
+        "properties": {"path": {"type": "string"}},
+        "required": ["path"],
+    }
+    provider = AnthropicProvider(
+        "sk-ant",
+        "claude-test",
+        tools=(ToolSpec("read_file", "read", "read", parameters=schema),),
+    )
     result = provider.complete(Task("inspect", "."), "")
     assert result.text == "checking"
     assert result.tokens_used == 15
@@ -124,6 +133,7 @@ def test_anthropic_provider_parses_text_and_tool_calls(monkeypatch) -> None:
     assert captured["headers"]["x-api-key"] == "sk-ant"
     assert captured["headers"]["anthropic-version"] == "2023-06-01"
     assert captured["body"]["tools"][0]["name"] == "read_file"
+    assert captured["body"]["tools"][0]["input_schema"] == schema
 
 
 def test_gemini_provider_parses_text_and_function_call(monkeypatch) -> None:
@@ -151,7 +161,16 @@ def test_gemini_provider_parses_text_and_function_call(monkeypatch) -> None:
         )
 
     monkeypatch.setattr("agi_coding_agent.provider.request.urlopen", fake_urlopen)
-    provider = GeminiProvider("gem-key", "gemini-test", tools=(ToolSpec("read_file", "read", "read"),))
+    schema = {
+        "type": "object",
+        "properties": {"path": {"type": "string"}},
+        "required": ["path"],
+    }
+    provider = GeminiProvider(
+        "gem-key",
+        "gemini-test",
+        tools=(ToolSpec("read_file", "read", "read", parameters=schema),),
+    )
     result = provider.complete(Task("inspect", "."), "")
     assert result.text == "hi"
     assert result.tokens_used == 21
@@ -161,3 +180,4 @@ def test_gemini_provider_parses_text_and_function_call(monkeypatch) -> None:
     assert captured["headers"]["x-goog-api-key"] == "gem-key"
     assert captured["url"].endswith("/models/gemini-test:generateContent")
     assert captured["body"]["tools"][0]["functionDeclarations"][0]["name"] == "read_file"
+    assert captured["body"]["tools"][0]["functionDeclarations"][0]["parameters"] == schema

@@ -53,12 +53,17 @@ def test_openai_provider_parses_tool_calls_and_usage(monkeypatch) -> None:
         )
 
     monkeypatch.setattr("agi_coding_agent.provider.request.urlopen", fake_urlopen)
+    schema = {
+        "type": "object",
+        "properties": {"path": {"type": "string"}},
+        "required": ["path"],
+    }
     provider = OpenAICompatibleProvider(
         "https://model.example/v1",
         "test-model",
         api_key="sk-secret",
         timeout_seconds=5,
-        tools=(ToolSpec("read_file", "read", "Read a file"),),
+        tools=(ToolSpec("read_file", "read", "Read a file", parameters=schema),),
     )
     response = provider.complete(Task("Inspect repo", "."), "previous observation")
     assert response.text == ""
@@ -69,6 +74,7 @@ def test_openai_provider_parses_tool_calls_and_usage(monkeypatch) -> None:
     assert captured["url"] == "https://model.example/v1/chat/completions"
     assert captured["headers"]["Authorization"] == "Bearer sk-secret"
     assert captured["body"]["tools"][0]["function"]["name"] == "read_file"
+    assert captured["body"]["tools"][0]["function"]["parameters"] == schema
     assert "previous observation" in captured["body"]["messages"][1]["content"]
 
 
