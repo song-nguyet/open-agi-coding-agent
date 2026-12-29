@@ -49,6 +49,15 @@ from .multi_agent import (
     acceptance_coverage,
     compare_runs,
 )
+from .patch import (
+    FilePatch,
+    Hunk,
+    PatchError,
+    PatchFileStat,
+    PatchResult,
+    apply_unified_patch,
+    parse_unified_patch,
+)
 from .pipeline import DraftFixPipeline, FixPipelineResult
 from .provider import (
     PROVIDER_PRESETS,
@@ -138,8 +147,10 @@ __all__ = [
     "FailureCluster",
     "FailureMiningReport",
     "FileContent",
+    "FilePatch",
     "FixPipelineResult",
     "GeminiProvider",
+    "Hunk",
     "ImprovementCycle",
     "ImprovementCycleResult",
     "IndexedChunk",
@@ -152,6 +163,9 @@ __all__ = [
     "MemoryStore",
     "ModelProvider",
     "OpenAICompatibleProvider",
+    "PatchError",
+    "PatchFileStat",
+    "PatchResult",
     "PatchTool",
     "Pricing",
     "PromotionApproval",
@@ -195,6 +209,7 @@ __all__ = [
     "WorkspaceCheckpoint",
     "__version__",
     "acceptance_coverage",
+    "apply_unified_patch",
     "approve_memory_candidate",
     "compare_runs",
     "create_provider_from_env",
@@ -207,6 +222,7 @@ __all__ = [
     "mine_failures",
     "mine_memory_candidates",
     "new_memory",
+    "parse_unified_patch",
     "preview_from_issue",
     "promote_skill",
     "promotion_fingerprint",
