@@ -20,6 +20,7 @@ pytest
 agi-coding-agent --help
 agi-coding-agent plan "Fix the failing test in src/example.py"
 agi-coding-agent run "Review the repository safely" --json
+agi-coding-agent trace path/to/trace.jsonl
 ```
 
 The CLI defaults to a safe, model-free dry run. No shell commands, network calls, or file writes are performed unless an explicitly approved executor is configured. For provider-backed runs, pass `--allow-write` and/or `--allow-shell` to expose the policy-checked workspace tools to the bounded agent loop.

@@ -13,6 +13,10 @@ _SECRET_PATTERN = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorizat
 _SECRET_KEY_PATTERN = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization)")
 
 
+class TraceError(ValueError):
+    """Raised when a trace log cannot be read safely."""
+
+
 def redact(value: object, limit: int = 4096) -> str:
     text = str(value)
     text = _SECRET_PATTERN.sub(r"\1\2[REDACTED]", text)
@@ -48,14 +52,70 @@ class JsonlTraceSink:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def emit(self, event: Event) -> None:
-        safe = Event(
-            event.event_type,
-            redact(event.message),
-            event.timestamp,
-            {
-                str(key): "[REDACTED]" if _SECRET_KEY_PATTERN.search(str(key)) else redact(value)
-                for key, value in event.metadata.items()
-            },
-        )
+        safe = _safe_event(event)
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(safe.to_dict(), sort_keys=True) + "\n")
+
+
+def _safe_event(event: Event) -> Event:
+    return Event(
+        event.event_type,
+        redact(event.message),
+        event.timestamp,
+        {
+            str(key): "[REDACTED]" if _SECRET_KEY_PATTERN.search(str(key)) else redact(value)
+            for key, value in event.metadata.items()
+        },
+    )
+
+
+def load_trace(path: Path, limit: int = 1000) -> tuple[Event, ...]:
+    if limit < 1:
+        raise TraceError("trace limit must be positive")
+    if path.is_symlink() or not path.is_file():
+        raise TraceError("trace path must be a regular file")
+    events: list[Event] = []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise TraceError("cannot read trace log") from exc
+    for line in lines:
+        if not line.strip():
+            continue
+        if len(events) >= limit:
+            raise TraceError("trace log exceeds the event limit")
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise TraceError("trace log contains invalid JSON") from exc
+        if not isinstance(payload, dict):
+            raise TraceError("trace entries must be JSON objects")
+        event_type = payload.get("event_type")
+        message = payload.get("message")
+        timestamp = payload.get("timestamp")
+        raw_metadata = payload.get("metadata", {})
+        if (
+            not isinstance(event_type, str)
+            or not event_type
+            or not isinstance(message, str)
+            or not isinstance(timestamp, str)
+            or not isinstance(raw_metadata, dict)
+        ):
+            raise TraceError("trace entry has an invalid schema")
+        events.append(
+            _safe_event(Event(event_type, message, timestamp, dict(raw_metadata)))
+        )
+    return tuple(events)
+
+
+def render_trace(events: tuple[Event, ...]) -> str:
+    lines: list[str] = []
+    for event in events:
+        line = f"{event.timestamp} {event.event_type}: {event.message}"
+        if event.metadata:
+            metadata = " ".join(
+                f"{key}={value}" for key, value in sorted(event.metadata.items())
+            )
+            line = f"{line} [{metadata}]"
+        lines.append(line)
+    return "\n".join(lines)

@@ -30,3 +30,42 @@ def test_trace_redacts_secrets() -> None:
     assert "super-secret" not in sink.events[0].message
     assert "abc" not in sink.events[0].metadata["api_key"]
     assert "[REDACTED]" in redact("token=hidden")
+
+
+def test_trace_viewer_reads_jsonl_and_redacts(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+    from agi_coding_agent.tracing import JsonlTraceSink
+
+    path = tmp_path / "trace.jsonl"
+    sink = JsonlTraceSink(path)
+    sink.emit(Event("provider.completed", "token=secret-value", metadata={"api_key": "abc", "step": "2"}))
+    exit_code = main(["trace", str(path)])
+    assert exit_code == 0
+    output = capsys.readouterr().out
+    assert "provider.completed" in output
+    assert "secret-value" not in output
+    assert "abc" not in output
+    assert "step=2" in output
+
+    assert main(["trace", str(path), "--json"]) == 0
+    import json
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload[0]["event_type"] == "provider.completed"
+    assert "secret" not in json.dumps(payload)
+
+
+def test_trace_viewer_rejects_malformed_or_oversized_logs(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text("{broken\n", encoding="utf-8")
+    assert main(["trace", str(bad)]) == 2
+    assert "error:" in capsys.readouterr().err
+    too_many = tmp_path / "many.jsonl"
+    too_many.write_text(
+        "\n".join('{"event_type":"x","message":"m","timestamp":"t","metadata":{}}' for _ in range(3)) + "\n",
+        encoding="utf-8",
+    )
+    assert main(["trace", str(too_many), "--limit", "2"]) == 2
+    assert "error:" in capsys.readouterr().err

@@ -18,6 +18,7 @@ from .policy import Policy
 from .provider import ModelProvider, create_provider_from_env
 from .registry import ToolRegistry
 from .tools import WorkspaceTools
+from .tracing import load_trace, render_trace
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -41,6 +42,10 @@ def build_parser() -> argparse.ArgumentParser:
     draft.add_argument("head", help="Already-pushed branch name")
     draft.add_argument("--base", default="main")
     draft.add_argument("--body", default="")
+    trace = subparsers.add_parser("trace", help="Display a redacted JSONL trace log")
+    trace.add_argument("path", help="Path to a JSONL trace file")
+    trace.add_argument("--limit", type=int, default=1000, help="Maximum number of events")
+    trace.add_argument("--json", action="store_true", help="Emit structured JSON")
     return parser
 
 
@@ -86,6 +91,13 @@ def main(argv: list[str] | None = None) -> int:
                 args.base,
             )
             print(json.dumps({**preview.__dict__, "fingerprint": preview.fingerprint()}, indent=2, sort_keys=True))
+            return 0
+        if args.command == "trace":
+            events = load_trace(Path(args.path), limit=args.limit)
+            if args.json:
+                print(json.dumps([event.to_dict() for event in events], indent=2, sort_keys=True))
+            else:
+                print(render_trace(events))
             return 0
         parser.error("unknown command")
     except (ConfigurationError, ValueError) as exc:

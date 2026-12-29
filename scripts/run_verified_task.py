@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import tempfile
 from pathlib import Path
 
 from agi_coding_agent.policy import Policy
@@ -29,23 +30,29 @@ def main() -> int:
     parser.add_argument("--check", action="append", choices=sorted(CHECKS), default=[])
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--max-steps", type=int, default=8)
-    parser.add_argument("--checkpoints-dir", type=Path, default=Path("build/checkpoints"))
+    parser.add_argument("--checkpoints-dir", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=Path("build/verified-result.json"))
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
     policy = Policy(allow_write=True, allow_shell=True)
     try:
-        runner = VerifiedCodingRunner(
-            workspace=args.workspace,
-            provider=create_provider_from_env(args.provider, os.environ),
-            policy=policy,
-            checkpoints_dir=args.checkpoints_dir,
-            verify_commands=commands,
-            max_attempts=args.max_attempts,
-            max_steps=args.max_steps,
-        )
-        result = runner.run(args.prompt)
+        with tempfile.TemporaryDirectory(prefix="agi-checkpoints-") as temporary:
+            checkpoints_dir = (
+                args.checkpoints_dir
+                if args.checkpoints_dir is not None
+                else Path(temporary)
+            )
+            runner = VerifiedCodingRunner(
+                workspace=args.workspace,
+                provider=create_provider_from_env(args.provider, os.environ),
+                policy=policy,
+                checkpoints_dir=checkpoints_dir,
+                verify_commands=commands,
+                max_attempts=args.max_attempts,
+                max_steps=args.max_steps,
+            )
+            result = runner.run(args.prompt)
     except (VerifiedRunError, ValueError) as exc:
         raise SystemExit(f"error: {exc}") from exc
     result.write(args.output)
