@@ -40,6 +40,7 @@
 - Added bounded unified diff generation in checkpoints and `DraftFixPipeline` (issue -> verified fix -> offline draft PR preview with verification summary, changed files, and diff), plus `scripts/run_fix_pipeline.py`.
 - Added paired McNemar statistics (`wins`/`losses`/`ties`, exact p-value) and `require_significance`/`alpha` gating to `ABRunner`.
 - Added approval-gated `ImprovementCycle` orchestration, `scripts/run_improvement_cycle.py`, and sandboxed CLI `run --allow-shell` via Docker with `--sandbox-image`.
+- Added deterministic approval-gated memory candidate mining from failures and `--memory-output` in `scripts/mine_trajectories.py`.
 
 ## 0.1.0-dev0
 
