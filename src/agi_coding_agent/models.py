@@ -51,6 +51,8 @@ class AgentResult:
     summary: str
     steps: tuple[PlanStep, ...] = ()
     events: tuple[Event, ...] = ()
+    step_count: int = 0
+    tokens_used: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -59,4 +61,6 @@ class AgentResult:
             "summary": self.summary,
             "steps": [asdict(step) for step in self.steps],
             "events": [event.to_dict() for event in self.events],
+            "step_count": self.step_count,
+            "tokens_used": self.tokens_used,
         }

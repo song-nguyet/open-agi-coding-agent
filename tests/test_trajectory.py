@@ -118,13 +118,23 @@ def test_mining_report_has_no_raw_text_and_is_deterministic(tmp_path: Path) -> N
 
 
 def test_records_from_execution_report() -> None:
-    passed = ExecutionCase("a", True, (ExecutionCheck("hidden-1", ("pytest",), True, 0, False, "ok"),))
+    passed = ExecutionCase(
+        "a",
+        True,
+        (ExecutionCheck("hidden-1", ("pytest",), True, 0, False, "ok"),),
+        steps=2,
+        tokens_used=6,
+        safety_violations=1,
+    )
     failed = ExecutionCase("b", False, (), "AgentRunError")
     report = ExecutionReport(1, "execution", 2, 1, 1, 0.5, (passed, failed))
     records = records_from_execution_report(report, provider="anthropic", model="claude")
     assert [record.task_id for record in records] == ["a", "b"]
     assert records[0].status == "passed"
     assert records[0].failure_code is None
+    assert records[0].steps == 2
+    assert records[0].tokens_used == 6
+    assert dict(records[0].metadata)["safety_violations"] == "1"
     assert records[1].status == "error"
     assert records[1].failure_code == "AgentRunError"
 

@@ -27,6 +27,11 @@ reported as `regressions` and `regression_rate` (`null` when no task has
 baseline checks). Hidden files are copied only after baseline checks run and
 before hidden checks execute.
 
+Solvers may return `SolverMetrics` (steps, tokens used, safety violations);
+`agent_solver` derives these from the bounded runtime and tool-policy events.
+Reports include per-case metrics and totals `total_steps`, `tokens_used`, and
+`safety_violations`, which are also copied into trajectory metadata.
+
 `ExecutionRunner` copies each fixture to a temporary workspace, runs the solver,
 copies hidden files in afterwards, and grades commands through an injected
 sandbox (`DockerSandbox` by default: `--network none`, read-only root, workspace

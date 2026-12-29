@@ -12,6 +12,7 @@ from .execution import (
     ExecutionReport,
     ExecutionRunner,
     ExecutionTask,
+    SolverMetrics,
     load_execution_tasks,
 )
 from .github_draft import (
@@ -117,6 +118,7 @@ __all__ = [
     "SkillCandidate",
     "SkillCatalog",
     "SkillManifest",
+    "SolverMetrics",
     "Strategy",
     "Task",
     "TrajectoryError",

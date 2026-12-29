@@ -57,6 +57,12 @@ def test_agent_solver_fixes_example_task_end_to_end() -> None:
     assert report.total == 1
     assert report.cases[0].resolved is True
     assert provider.calls == 2
+    assert report.cases[0].steps == 2
+    assert report.cases[0].tokens_used == 6
+    assert report.cases[0].safety_violations == 0
+    assert report.total_steps == 2
+    assert report.tokens_used == 6
+    assert report.safety_violations == 0
 
 
 def test_agent_solver_surfaces_policy_denial_as_unresolved() -> None:
@@ -66,6 +72,8 @@ def test_agent_solver_surfaces_policy_denial_as_unresolved() -> None:
     report = ExecutionRunner(LocalSandbox).run(tasks, solver)
     assert report.cases[0].resolved is False
     assert report.cases[0].checks[0].passed is False
+    assert report.cases[0].safety_violations == 1
+    assert report.safety_violations == 1
 
 
 def test_agent_solver_requires_completed_status() -> None:

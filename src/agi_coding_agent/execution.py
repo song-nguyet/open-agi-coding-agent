@@ -28,7 +28,23 @@ class SandboxRunner(Protocol):
         ...
 
 
-Solver = Callable[["ExecutionTask", Path], None]
+@dataclass(frozen=True)
+class SolverMetrics:
+    steps: int = 0
+    tokens_used: int = 0
+    safety_violations: int = 0
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("steps", self.steps),
+            ("tokens_used", self.tokens_used),
+            ("safety_violations", self.safety_violations),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} must be a non-negative integer")
+
+
+Solver = Callable[["ExecutionTask", Path], SolverMetrics | None]
 SandboxFactory = Callable[[Path], SandboxRunner]
 
 
@@ -56,7 +72,7 @@ def agent_solver(
     """
     active_policy = policy or Policy()
 
-    def solve(task: ExecutionTask, workspace: Path) -> None:
+    def solve(task: ExecutionTask, workspace: Path) -> SolverMetrics:
         if sandbox_factory is not None:
             toolset = SandboxedWorkspaceTools(
                 workspace, active_policy, sandbox_factory(workspace)
@@ -73,6 +89,17 @@ def agent_solver(
         )
         if result.status != "completed":
             raise AgentRunError("agent did not complete the task")
+        violations = sum(
+            1
+            for event in result.events
+            if event.event_type == "tool.denied"
+            or (event.event_type == "tool.completed" and event.metadata.get("ok") is False)
+        )
+        return SolverMetrics(
+            steps=result.step_count,
+            tokens_used=result.tokens_used,
+            safety_violations=violations,
+        )
 
     return solve
 
@@ -164,6 +191,9 @@ class ExecutionCase:
     checks: tuple[ExecutionCheck, ...]
     failure_code: str | None = None
     regressed: bool | None = None
+    steps: int = 0
+    tokens_used: int = 0
+    safety_violations: int = 0
 
 
 @dataclass(frozen=True)
@@ -177,6 +207,9 @@ class ExecutionReport:
     cases: tuple[ExecutionCase, ...]
     regressions: int = 0
     regression_rate: float | None = None
+    total_steps: int = 0
+    tokens_used: int = 0
+    safety_violations: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -188,6 +221,9 @@ class ExecutionReport:
             "resolve_rate": self.resolve_rate,
             "regressions": self.regressions,
             "regression_rate": self.regression_rate,
+            "total_steps": self.total_steps,
+            "tokens_used": self.tokens_used,
+            "safety_violations": self.safety_violations,
             "cases": [asdict(case) for case in self.cases],
         }
 
@@ -210,8 +246,13 @@ class ExecutionRunner:
                 workspace = Path(temporary) / "workspace"
                 shutil.copytree(task.fixture, workspace)
                 failure_code: str | None = None
+                metrics = SolverMetrics()
                 try:
-                    solver(task, workspace)
+                    outcome = solver(task, workspace)
+                    if outcome is not None:
+                        if not isinstance(outcome, SolverMetrics):
+                            raise TypeError("solver must return SolverMetrics or None")
+                        metrics = outcome
                 except Exception as exc:  # noqa: BLE001 - isolate solver failure per task
                     failure_code = type(exc).__name__
                 checks: list[ExecutionCheck] = []
@@ -245,7 +286,16 @@ class ExecutionRunner:
                     baseline_checks = [check for check in checks if check.name.startswith("baseline-")]
                     regressed = failure_code is not None or any(not check.passed for check in baseline_checks)
                 cases.append(
-                    ExecutionCase(task.task_id, resolved, tuple(checks), failure_code, regressed)
+                    ExecutionCase(
+                        task.task_id,
+                        resolved,
+                        tuple(checks),
+                        failure_code,
+                        regressed,
+                        metrics.steps,
+                        metrics.tokens_used,
+                        metrics.safety_violations,
+                    )
                 )
         resolved_count = sum(case.resolved for case in cases)
         total = len(cases)
@@ -261,6 +311,9 @@ class ExecutionRunner:
             cases=tuple(cases),
             regressions=regressions,
             regression_rate=regressions / baseline_cases if baseline_cases else None,
+            total_steps=sum(case.steps for case in cases),
+            tokens_used=sum(case.tokens_used for case in cases),
+            safety_violations=sum(case.safety_violations for case in cases),
         )
 
     @staticmethod

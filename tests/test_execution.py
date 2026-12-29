@@ -224,6 +224,46 @@ def test_execution_fails_resolved_when_baseline_regresses(tmp_path: Path) -> Non
     assert report.cases[0].checks[1].passed is True
 
 
+def test_execution_records_solver_metrics(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionRunner, SolverMetrics, load_execution_tasks
+
+    _make_task(tmp_path)
+    tasks = load_execution_tasks(tmp_path)
+
+    def solving(task, workspace: Path) -> SolverMetrics:
+        del task
+        (workspace / "calc.py").write_text(
+            "def add(a, b):\n    return a + b\n",
+            encoding="utf-8",
+        )
+        return SolverMetrics(steps=2, tokens_used=17, safety_violations=1)
+
+    report = ExecutionRunner(LocalSandbox).run(tasks, solving)
+    assert report.resolved == 1
+    case = report.cases[0]
+    assert case.steps == 2
+    assert case.tokens_used == 17
+    assert case.safety_violations == 1
+    assert report.total_steps == 2
+    assert report.tokens_used == 17
+    assert report.safety_violations == 1
+    payload = report.to_dict()
+    assert payload["total_steps"] == 2
+    assert payload["tokens_used"] == 17
+    assert payload["safety_violations"] == 1
+
+
+def test_solver_metrics_reject_invalid_values() -> None:
+    from agi_coding_agent.execution import SolverMetrics
+
+    with pytest.raises(ValueError):
+        SolverMetrics(steps=-1)
+    with pytest.raises(ValueError):
+        SolverMetrics(tokens_used=True)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        SolverMetrics(safety_violations=-1)
+
+
 def test_execution_validates_baseline_tests(tmp_path: Path) -> None:
     from agi_coding_agent.execution import load_execution_tasks
 

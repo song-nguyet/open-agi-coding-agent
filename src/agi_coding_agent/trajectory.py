@@ -330,6 +330,12 @@ def records_from_execution_report(
         else:
             status = "failed"
             failure_code = "unresolved"
+        metadata = {
+            "checks": str(len(case.checks)),
+            "safety_violations": str(case.safety_violations),
+        }
+        if case.regressed is not None:
+            metadata["regressed"] = "true" if case.regressed else "false"
         records.append(
             create_record(
                 task_id=case.task_id,
@@ -337,7 +343,9 @@ def records_from_execution_report(
                 model=model,
                 status=status,
                 failure_code=failure_code,
-                metadata={"checks": str(len(case.checks))},
+                steps=case.steps,
+                tokens_used=case.tokens_used,
+                metadata=metadata,
             )
         )
     return tuple(records)

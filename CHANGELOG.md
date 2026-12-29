@@ -21,6 +21,7 @@
 - Added policy-gated `search_files` and `replace_in_file` workspace tools and advertised registry tool specs to tool-aware providers.
 - Added JSON argument schemas for workspace tools and serialized them to OpenAI-compatible, Anthropic, and Gemini provider payloads.
 - Added optional execution benchmark `baseline_tests` with regression checks and deterministic `regressions` / `regression_rate` report metrics.
+- Added `SolverMetrics` and per-case/report step, token, and safety-denial metrics wired from `AgentResult` and runtime events into execution reports and trajectory metadata.
 - Added `SandboxedWorkspaceTools` and `agent_solver(..., sandbox_factory=...)` so agent shell calls run inside the container sandbox; execution eval script enables it by default.
 - Added privacy-minimized trajectory store (`TrajectoryStore`), execution-report recorder, deterministic failure mining with approval-gated skill candidates, and `scripts/mine_trajectories.py`.
 - Added `ABRunner` deterministic A/B experiments and approval-fingerprinted `promote_skill` manifest promotion.

@@ -68,7 +68,14 @@ class Agent:
             status: Literal["completed", "failed"] = (
                 "completed" if runtime_result.status == "completed" else "failed"
             )
-            return AgentResult(task.task_id, status, runtime_result.response, events=events)
+            return AgentResult(
+                task.task_id,
+                status,
+                runtime_result.response,
+                events=events,
+                step_count=runtime_result.state.step_count,
+                tokens_used=runtime_result.state.tokens_used,
+            )
         except Exception as exc:  # noqa: BLE001 - convert provider failures to safe task results
             event = Event(
                 "task.failed",
