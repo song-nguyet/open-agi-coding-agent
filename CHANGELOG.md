@@ -28,6 +28,7 @@
 - Added privacy-minimized trajectory store (`TrajectoryStore`), execution-report recorder, deterministic failure mining with approval-gated skill candidates, and `scripts/mine_trajectories.py`.
 - Added `ABRunner` deterministic A/B experiments and approval-fingerprinted `promote_skill` manifest promotion.
 - Added repository tools (`search_repo`, `list_files`, sha256-guarded `patch_file`, fixed-command `run_verification`) and CLI `run --allow-write/--allow-shell` flags.
+- Added `WorkspaceCheckpoint` (snapshot/diff/restore with cache cleanup) and `VerifiedCodingRunner` (bounded retry with verification feedback and rollback on failure), plus `scripts/run_verified_task.py`.
 
 ## 0.1.0-dev0
 

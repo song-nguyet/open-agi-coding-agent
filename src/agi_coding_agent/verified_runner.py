@@ -1,0 +1,199 @@
+"""Bounded retry loop with workspace checkpoints and independent verification."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from .checkpoint import WorkspaceCheckpoint
+from .execution import ExecutionTask, SandboxFactory, Solver, agent_solver
+from .policy import Policy
+from .provider import ModelProvider
+from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
+
+MAX_FEEDBACK_CHARS = 4_000
+MAX_CHECK_OUTPUT_CHARS = 2_000
+
+
+class VerifiedRunError(ValueError):
+    """Raised when a verified run is configured or requested invalidly."""
+
+
+@dataclass(frozen=True)
+class VerifyCommand:
+    name: str
+    argv: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.name.strip() or len(self.name) > 128:
+            raise VerifiedRunError("verification name must be a bounded non-empty string")
+        if not self.argv or any(not part or "\x00" in part for part in self.argv):
+            raise VerifiedRunError("verification argv must contain non-empty strings")
+
+
+@dataclass(frozen=True)
+class VerificationCheck:
+    name: str
+    argv: tuple[str, ...]
+    passed: bool
+    exit_code: int | None
+    timed_out: bool
+    output: str
+
+
+@dataclass(frozen=True)
+class AttemptRecord:
+    attempt: int
+    agent_status: str
+    verification_passed: bool
+    checks: tuple[VerificationCheck, ...]
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class VerifiedRunResult:
+    schema_version: int
+    status: Literal["passed", "failed"]
+    attempts: tuple[AttemptRecord, ...]
+    final_response: str
+    restored: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def write(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(self.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+
+
+class VerifiedCodingRunner:
+    """Run an agent, verify with independent commands, retry with feedback, and restore on failure."""
+
+    def __init__(
+        self,
+        *,
+        workspace: Path,
+        provider: ModelProvider,
+        policy: Policy,
+        checkpoints_dir: Path,
+        verify_commands: tuple[VerifyCommand, ...] | list[VerifyCommand],
+        max_attempts: int = 3,
+        max_steps: int = 8,
+        max_tokens: int = 4096,
+        timeout_seconds: float = 120.0,
+        check_timeout_seconds: float = 120.0,
+        restore_on_failure: bool = True,
+        sandbox_factory: SandboxFactory | None = None,
+        solver_factory: Callable[..., Solver] = agent_solver,
+    ) -> None:
+        if max_attempts < 1:
+            raise VerifiedRunError("max_attempts must be positive")
+        commands = tuple(verify_commands)
+        if not commands:
+            raise VerifiedRunError("verify_commands must not be empty")
+        for command in commands:
+            if not isinstance(command, VerifyCommand):
+                raise VerifiedRunError("verify_commands must contain VerifyCommand values")
+        workspace_resolved = workspace.expanduser().resolve(strict=True)
+        if not workspace_resolved.is_dir():
+            raise VerifiedRunError("workspace must be a directory")
+        self.workspace = workspace_resolved
+        self.provider = provider
+        self.policy = policy
+        self.checkpoints = WorkspaceCheckpoint(workspace_resolved, checkpoints_dir)
+        self.verify_commands = commands
+        self.max_attempts = max_attempts
+        self.max_steps = max_steps
+        self.max_tokens = max_tokens
+        self.timeout_seconds = timeout_seconds
+        self.check_timeout_seconds = check_timeout_seconds
+        self.restore_on_failure = restore_on_failure
+        self.sandbox_factory: SandboxFactory = sandbox_factory or DockerSandbox
+        self.solver_factory = solver_factory
+
+    def _run_checks(self) -> tuple[VerificationCheck, ...]:
+        tools = SandboxedWorkspaceTools(
+            self.workspace, self.policy, self.sandbox_factory(self.workspace)
+        )
+        checks: list[VerificationCheck] = []
+        for command in self.verify_commands:
+            result: SandboxResult = tools.run_shell(
+                list(command.argv), timeout_seconds=self.check_timeout_seconds
+            )
+            checks.append(
+                VerificationCheck(
+                    command.name,
+                    command.argv,
+                    result.returncode == 0 and not result.timed_out,
+                    result.returncode,
+                    result.timed_out,
+                    result.output[:MAX_CHECK_OUTPUT_CHARS],
+                )
+            )
+        return tuple(checks)
+
+    def run(self, prompt: str) -> VerifiedRunResult:
+        if not prompt.strip():
+            raise VerifiedRunError("prompt must not be empty")
+        self.policy.require_write()
+        self.policy.require_shell()
+        initial = self.checkpoints.create()
+        solver = self.solver_factory(
+            self.provider,
+            policy=self.policy,
+            max_steps=self.max_steps,
+            max_tokens=self.max_tokens,
+            timeout_seconds=self.timeout_seconds,
+            sandbox_factory=self.sandbox_factory,
+        )
+        attempts: list[AttemptRecord] = []
+        feedback = ""
+        for attempt in range(1, self.max_attempts + 1):
+            text = prompt
+            if feedback:
+                text = (
+                    f"{prompt}\n\nPrevious attempt failed verification. "
+                    f"Fix the following issues and try again:\n{feedback}"
+                )
+            try:
+                solver(
+                    ExecutionTask(f"verified-{attempt}", text, self.workspace, ()),
+                    self.workspace,
+                )
+                agent_status = "completed"
+                error: str | None = None
+            except Exception as exc:  # noqa: BLE001 - record stable per-attempt failure code
+                agent_status = "failed"
+                error = type(exc).__name__
+            if agent_status == "completed":
+                checks = self._run_checks()
+                passed = all(check.passed for check in checks)
+            else:
+                checks = ()
+                passed = False
+            attempts.append(AttemptRecord(attempt, agent_status, passed, checks, error))
+            if passed:
+                return VerifiedRunResult(
+                    1, "passed", tuple(attempts), "verification passed", False
+                )
+            failures = [check for check in checks if not check.passed]
+            if failures:
+                feedback = "\n".join(
+                    f"{check.name}: exit_code={check.exit_code} timed_out={check.timed_out}\n"
+                    f"{check.output}"
+                    for check in failures
+                )[:MAX_FEEDBACK_CHARS]
+            else:
+                feedback = f"Agent did not complete: {error or 'unknown error'}"
+            if attempt < self.max_attempts:
+                self.checkpoints.restore(initial.checkpoint_id)
+        restored = False
+        if self.restore_on_failure:
+            self.checkpoints.restore(initial.checkpoint_id)
+            restored = True
+        return VerifiedRunResult(1, "failed", tuple(attempts), "", restored)

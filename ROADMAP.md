@@ -29,8 +29,8 @@ A generalist software agent that can solve unfamiliar engineering tasks through 
 ### Days 31–60 — Coding MVP
 
 - implement planner/executor/verifier interfaces;
-- add repository search, patch, test, lint, and diff tools;
-- add checkpoints and bounded retries;
+- add repository search, patch, test, lint, and diff tools; (search/replace/patch tools landed)
+- add checkpoints and bounded retries; (checkpoint + VerifiedCodingRunner landed)
 - create 50 benchmark tasks and regression runner;
 - publish the first technical report.
 
