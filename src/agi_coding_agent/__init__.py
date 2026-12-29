@@ -24,6 +24,7 @@ from .github_draft import (
     preview_from_issue,
     submit_approved_draft,
 )
+from .index import IndexedChunk, RepositoryIndex, RepositoryIndexError, SearchSnippet
 from .memory import MemoryRecord, MemoryStore, new_memory
 from .models import Task
 from .multi_agent import (
@@ -111,6 +112,7 @@ __all__ = [
     "FailureMiningReport",
     "FileContent",
     "GeminiProvider",
+    "IndexedChunk",
     "IssueInput",
     "MemoryRecord",
     "MemoryStore",
@@ -122,12 +124,15 @@ __all__ = [
     "ProviderError",
     "ProviderPreset",
     "ProviderResponse",
+    "RepositoryIndex",
+    "RepositoryIndexError",
     "RepositoryReader",
     "RuntimeConfig",
     "SandboxConfig",
     "SandboxResult",
     "SandboxedWorkspaceTools",
     "SearchHit",
+    "SearchSnippet",
     "SequentialWorkflow",
     "Settings",
     "SkillCandidate",

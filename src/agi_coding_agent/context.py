@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .index import RepositoryIndex
 from .memory import MemoryStore
 from .skills import SkillCatalog, SkillManifest
 
@@ -24,6 +25,7 @@ class ContextPacket:
     skill_ids: tuple[str, ...]
     file_count: int
     truncated: bool
+    index_refs: tuple[str, ...] = ()
 
 
 def _keywords(text: str) -> set[str]:
@@ -55,20 +57,24 @@ class ContextAssembler:
         self,
         memory_store: MemoryStore | None = None,
         skill_catalog: SkillCatalog | None = None,
+        repository_index: RepositoryIndex | None = None,
         *,
         max_chars: int = 4000,
         max_memory: int = 8,
         max_skills: int = 5,
         max_files: int = 100,
+        max_snippets: int = 5,
     ) -> None:
-        if max_chars < 1 or min(max_memory, max_skills, max_files) < 0:
+        if max_chars < 1 or min(max_memory, max_skills, max_files, max_snippets) < 0:
             raise ValueError("context limits must be non-negative and max_chars positive")
         self.memory_store = memory_store
         self.skill_catalog = skill_catalog
+        self.repository_index = repository_index
         self.max_chars = max_chars
         self.max_memory = max_memory
         self.max_skills = max_skills
         self.max_files = max_files
+        self.max_snippets = max_snippets
 
     def build(self, prompt: str, workspace: Path | None = None) -> ContextPacket:
         keywords = _keywords(prompt)
@@ -116,11 +122,24 @@ class ContextAssembler:
             if resolved.is_dir():
                 files = _list_files(resolved, self.max_files)
 
+        index_refs: list[str] = []
+        snippet_lines: list[str] = []
+        if self.repository_index is not None and self.max_snippets > 0 and prompt.strip():
+            snippets = self.repository_index.search(prompt, max_results=self.max_snippets)
+            for snippet in snippets:
+                index_refs.append(f"{snippet.path}:{snippet.start_line}-{snippet.end_line}")
+                snippet_lines.append(
+                    f"- {snippet.path}:{snippet.start_line}-{snippet.end_line}\n"
+                    f"{snippet.excerpt[:500]}"
+                )
+
         sections: list[str] = []
         if memory_lines:
             sections.append("Approved memory:\n" + "\n".join(memory_lines))
         if skill_lines:
             sections.append("Skills:\n" + "\n".join(skill_lines))
+        if snippet_lines:
+            sections.append("Relevant code:\n" + "\n".join(snippet_lines))
         if files:
             sections.append("Workspace files:\n" + ", ".join(files))
         if not sections:
@@ -136,4 +155,5 @@ class ContextAssembler:
             tuple(skill_ids),
             len(files),
             truncated,
+            tuple(index_refs),
         )
