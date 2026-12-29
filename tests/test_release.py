@@ -268,3 +268,166 @@ def test_verify_approval_rejects_malformed_json(tmp_path: Path) -> None:
     approval.write_text("[]", encoding="utf-8")
     with pytest.raises(ReleaseGateError):
         verify_approval(approval, manifest)
+
+
+def _fake_builder(version: str = VERSION):
+    def build(repo_root: Path, outdir: Path, env: dict[str, str]) -> None:
+        del repo_root
+        payload = f"epoch={env['SOURCE_DATE_EPOCH']}".encode()
+        (outdir / f"open_agi_coding_agent-{version}-py3-none-any.whl").write_bytes(b"wheel:" + payload)
+        (outdir / f"open_agi_coding_agent-{version}.tar.gz").write_bytes(b"sdist:" + payload)
+
+    return build
+
+
+def test_deterministic_build_env_and_resolvers(tmp_path: Path) -> None:
+    from scripts.build_release import (
+        deterministic_build_env,
+        resolve_commit,
+        resolve_source_date_epoch,
+    )
+
+    assert deterministic_build_env(123) == {
+        "SOURCE_DATE_EPOCH": "123",
+        "TZ": "UTC",
+        "LC_ALL": "C",
+        "PYTHONHASHSEED": "0",
+    }
+    assert resolve_commit(tmp_path, COMMIT) == COMMIT
+    assert resolve_source_date_epoch(tmp_path, 42) == 42
+    with pytest.raises(ReleaseGateError):
+        resolve_commit(tmp_path, "bad")
+    with pytest.raises(ReleaseGateError):
+        resolve_source_date_epoch(tmp_path, -1)
+
+
+def test_build_reproducibly_writes_artifacts_and_manifest(tmp_path: Path) -> None:
+    from scripts.build_release import build_reproducibly
+
+    output = tmp_path / "out"
+    manifest = build_reproducibly(
+        tmp_path,
+        output,
+        source_commit=COMMIT,
+        source_date_epoch=1_700_000_000,
+        version=VERSION,
+        builder=_fake_builder(),
+        check_clean=False,
+    )
+    assert manifest.source_commit == COMMIT
+    assert manifest.source_date_epoch == 1_700_000_000
+    assert len(manifest.artifacts) == 2
+    assert (output / MANIFEST_FILENAME).is_file()
+    assert (output / CHECKSUMS_FILENAME).is_file()
+    verified = verify_manifest(output / MANIFEST_FILENAME, output, expected_commit=COMMIT)
+    assert verified == manifest
+
+
+def test_build_reproducibly_rejects_nonreproducible_or_nonempty_output(tmp_path: Path) -> None:
+    from scripts.build_release import build_reproducibly
+
+    calls = 0
+
+    def flaky(repo_root: Path, outdir: Path, env: dict[str, str]) -> None:
+        nonlocal calls
+        calls += 1
+        payload = b"wheel" if calls == 1 else b"different"
+        (outdir / f"open_agi_coding_agent-{VERSION}-py3-none-any.whl").write_bytes(payload)
+        (outdir / f"open_agi_coding_agent-{VERSION}.tar.gz").write_bytes(b"sdist")
+        del repo_root, env
+
+    output = tmp_path / "out"
+    with pytest.raises(ReleaseGateError):
+        build_reproducibly(
+            tmp_path,
+            output,
+            source_commit=COMMIT,
+            source_date_epoch=0,
+            version=VERSION,
+            builder=flaky,
+            check_clean=False,
+        )
+    assert not output.exists() or list(output.iterdir()) == []
+
+    output.mkdir(exist_ok=True)
+    (output / "keep.txt").write_text("keep", encoding="utf-8")
+    with pytest.raises(ReleaseGateError):
+        build_reproducibly(
+            tmp_path,
+            output,
+            source_commit=COMMIT,
+            source_date_epoch=0,
+            version=VERSION,
+            builder=_fake_builder(),
+            check_clean=False,
+        )
+    assert (output / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def _git_repo(path: Path) -> None:
+    import subprocess
+
+    path.mkdir()
+    for args in (
+        ["git", "init", "-q"],
+        ["git", "config", "user.email", "test@example.com"],
+        ["git", "config", "user.name", "Test"],
+    ):
+        subprocess.run(args, cwd=path, check=True)
+    (path / "tracked.txt").write_text("one", encoding="utf-8")
+    subprocess.run(["git", "add", "tracked.txt"], cwd=path, check=True)
+    subprocess.run(["git", "commit", "-qm", "initial"], cwd=path, check=True)
+
+
+def test_build_reproducibly_requires_clean_git_worktree(tmp_path: Path) -> None:
+    from scripts.build_release import build_reproducibly, ensure_clean_worktree
+
+    repo = tmp_path / "repo"
+    _git_repo(repo)
+    ensure_clean_worktree(repo)
+    output = tmp_path / "clean-out"
+    build_reproducibly(
+        repo,
+        output,
+        source_commit=COMMIT,
+        source_date_epoch=0,
+        version=VERSION,
+        builder=_fake_builder(),
+        check_clean=True,
+    )
+    (repo / "tracked.txt").write_text("changed", encoding="utf-8")
+    with pytest.raises(ReleaseGateError):
+        ensure_clean_worktree(repo)
+    with pytest.raises(ReleaseGateError):
+        build_reproducibly(
+            repo,
+            tmp_path / "dirty-out",
+            source_commit=COMMIT,
+            source_date_epoch=0,
+            version=VERSION,
+            builder=_fake_builder(),
+            check_clean=True,
+        )
+
+
+def test_build_release_cli_rejects_invalid_inputs(tmp_path: Path, capsys) -> None:
+    from scripts.build_release import main
+
+    assert main([
+        "--repo", str(tmp_path), "--output-dir", str(tmp_path / "out"),
+        "--commit", COMMIT, "--source-date-epoch", "-1",
+    ]) == 2
+    assert "error:" in capsys.readouterr().err
+    assert main([
+        "--repo", str(tmp_path), "--output-dir", str(tmp_path / "out"),
+        "--commit", "bad", "--source-date-epoch", "0",
+    ]) == 2
+    assert "error:" in capsys.readouterr().err
+    repo = tmp_path / "repo"
+    _git_repo(repo)
+    (repo / "tracked.txt").write_text("dirty", encoding="utf-8")
+    assert main([
+        "--repo", str(repo), "--output-dir", str(tmp_path / "out"),
+        "--commit", COMMIT, "--source-date-epoch", "0",
+    ]) == 2
+    assert "error:" in capsys.readouterr().err
