@@ -55,6 +55,85 @@ def test_fingerprint_changes_when_candidate_changes() -> None:
     assert memory_candidate_fingerprint(changed) != original
 
 
+def test_approve_memory_candidate_cli_lists_without_memory_file(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    import sys
+
+    from scripts import approve_memory_candidate
+
+    candidate = _candidates()[0]
+    path = tmp_path / "memory-candidates.json"
+    export_memory_candidates((candidate,), path)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["approve_memory_candidate.py", "--candidates", str(path), "--list"],
+    )
+    assert approve_memory_candidate.main() == 0
+    output = capsys.readouterr().out
+    assert candidate.candidate_id in output
+    assert memory_candidate_fingerprint(candidate) in output
+
+
+def test_approve_memory_candidate_supports_validated_expiry(tmp_path: Path) -> None:
+    candidate = _candidates()[0]
+    fingerprint = memory_candidate_fingerprint(candidate)
+    store = MemoryStore(tmp_path / "memory.jsonl")
+    with pytest.raises(ValueError):
+        approve_memory_candidate(
+            candidate,
+            MemoryApproval(fingerprint, "operator"),
+            store,
+            expires_at="not-a-date",
+        )
+    assert store.approved() == ()
+    record = approve_memory_candidate(
+        candidate,
+        MemoryApproval(fingerprint, "operator"),
+        MemoryStore(tmp_path / "expired.jsonl"),
+        expires_at="2000-01-01T00:00:00+00:00",
+    )
+    assert record.expires_at == "2000-01-01T00:00:00+00:00"
+
+
+def test_approve_memory_candidate_cli_accepts_expires_at(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    import sys
+
+    from scripts import approve_memory_candidate
+
+    candidate = _candidates()[0]
+    path = tmp_path / "memory-candidates.json"
+    export_memory_candidates((candidate,), path)
+    memory_file = tmp_path / "memory.jsonl"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "approve_memory_candidate.py",
+            "--candidates",
+            str(path),
+            "--memory-file",
+            str(memory_file),
+            "--candidate-id",
+            candidate.candidate_id,
+            "--operator",
+            "operator",
+            "--fingerprint",
+            memory_candidate_fingerprint(candidate),
+            "--expires-at",
+            "2030-01-01T00:00:00+00:00",
+        ],
+    )
+    assert approve_memory_candidate.main() == 0
+    records = MemoryStore(memory_file).approved()
+    assert len(records) == 1
+    assert records[0].expires_at == "2030-01-01T00:00:00+00:00"
+    capsys.readouterr()
+
+
 def test_export_and_load_memory_candidates_roundtrip(tmp_path: Path) -> None:
     candidates = _candidates()
     path = tmp_path / "memory-candidates.json"

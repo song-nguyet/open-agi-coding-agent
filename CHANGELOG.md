@@ -52,6 +52,7 @@
 - Added fail-closed redacted `DiffReviewer` gate and optional `DraftFixPipeline(reviewer=...)` rollback on rejected review.
 - Added cost propagation through `agent_solver`/`SolverMetrics`/execution reports/trajectory metadata, pricing flags in execution eval and reviewer flags in fix pipeline script.
 - Added operator-fingerprinted memory candidate approval and `scripts/approve_memory_candidate.py`.
+- Allowed memory-approval listing without a memory file and added validated optional `--expires-at` expiry support.
 
 ## 0.1.0-dev0
 

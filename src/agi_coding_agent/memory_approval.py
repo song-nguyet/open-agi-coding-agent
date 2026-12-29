@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from .memory import MemoryRecord, MemoryStore
@@ -84,16 +85,26 @@ def approve_memory_candidate(
     candidate: MemoryCandidate,
     approval: MemoryApproval,
     store: MemoryStore,
+    *,
+    expires_at: str | None = None,
 ) -> MemoryRecord:
     """Promote one candidate only with an exact operator approval fingerprint."""
     if not approval.operator.strip() or approval.fingerprint != memory_candidate_fingerprint(candidate):
         raise PermissionError("approval does not match this exact memory candidate")
+    if expires_at is not None:
+        if not isinstance(expires_at, str) or not expires_at.strip():
+            raise MemoryApprovalError("expires_at must be an ISO-8601 timestamp")
+        try:
+            datetime.fromisoformat(expires_at)
+        except ValueError as exc:
+            raise MemoryApprovalError("expires_at must be an ISO-8601 timestamp") from exc
     record = MemoryRecord(
         record_id=candidate.candidate_id,
         content=candidate.content,
         source=candidate.source,
         confidence=candidate.confidence,
         created_at=utc_now(),
+        expires_at=expires_at,
         approved=True,
     )
     store.add(record)
