@@ -46,6 +46,15 @@ from .repository import FileContent, PatchTool, RepositoryReader, SearchHit
 from .research import ExperimentResult, ExperimentRunner, Strategy
 from .runtime import BoundedRuntime, RuntimeConfig
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools, SandboxResult
+from .self_improve import (
+    ABResult,
+    ABRunner,
+    ExperimentError,
+    PromotionApproval,
+    PromotionCandidate,
+    promote_skill,
+    promotion_fingerprint,
+)
 from .skills import SkillCatalog, SkillManifest
 from .trajectory import (
     FailureCluster,
@@ -61,6 +70,8 @@ from .trajectory import (
 
 __all__ = [
     "PROVIDER_PRESETS",
+    "ABResult",
+    "ABRunner",
     "Agent",
     "AgentResult",
     "AnthropicProvider",
@@ -77,6 +88,7 @@ __all__ = [
     "ExecutionReport",
     "ExecutionRunner",
     "ExecutionTask",
+    "ExperimentError",
     "ExperimentResult",
     "ExperimentRunner",
     "FailureCluster",
@@ -89,6 +101,8 @@ __all__ = [
     "ModelProvider",
     "OpenAICompatibleProvider",
     "PatchTool",
+    "PromotionApproval",
+    "PromotionCandidate",
     "ProviderError",
     "ProviderPreset",
     "ProviderResponse",
@@ -119,6 +133,8 @@ __all__ = [
     "mine_failures",
     "new_memory",
     "preview_from_issue",
+    "promote_skill",
+    "promotion_fingerprint",
     "records_from_execution_report",
     "submit_approved_draft",
     "workspace_registry",

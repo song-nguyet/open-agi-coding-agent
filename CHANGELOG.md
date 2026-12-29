@@ -20,6 +20,7 @@
 - Added multi-provider support: native Anthropic and Gemini adapters, OpenAI-compatible presets for 25+ providers/local runtimes, vendor API-key env fallbacks, Azure `api-key` auth, and `create_provider_from_env`.
 - Added `SandboxedWorkspaceTools` and `agent_solver(..., sandbox_factory=...)` so agent shell calls run inside the container sandbox; execution eval script enables it by default.
 - Added privacy-minimized trajectory store (`TrajectoryStore`), execution-report recorder, deterministic failure mining with approval-gated skill candidates, and `scripts/mine_trajectories.py`.
+- Added `ABRunner` deterministic A/B experiments and approval-fingerprinted `promote_skill` manifest promotion.
 
 ## 0.1.0-dev0
 

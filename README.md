@@ -60,6 +60,7 @@ Task -> Planner -> Executor -> Verifier -> Evaluation
 - `ExecutionRunner` grades isolated fixtures with hidden tests run in a sandbox and exports deterministic execution reports; `agent_solver` wires the bounded agent/tool loop as the solver, and `scripts/run_execution_eval.py` runs the suite with a configured provider.
 - `SandboxedWorkspaceTools` keeps file read/write workspace-scoped on the host while routing allowlisted shell calls through `DockerSandbox`; `agent_solver(..., sandbox_factory=...)` uses it and the execution eval script enables it by default.
 - `TrajectoryStore` persists append-only, privacy-minimized records (content hashes + redacted metadata, never raw prompts/outputs); `mine_failures` produces deterministic failure clusters and approval-required skill candidates. Use `scripts/mine_trajectories.py` or `run_execution_eval.py --trajectory ... --mine-failures ...`.
+- `ABRunner` compares baseline/candidate solvers on the same execution suite and exports deterministic results; `promote_skill` writes a declarative skill manifest only after an accepted improvement and a matching operator approval fingerprint.
 - `docs/strategy/super-agi-roadmap.md` documents the measurable path from harness to evaluation-driven, supervised self-improvement.
 - `COMPATIBILITY.md` documents API expectations and the evidence required before v1.0.
 

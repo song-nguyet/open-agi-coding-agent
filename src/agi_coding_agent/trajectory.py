@@ -410,7 +410,7 @@ class FailureMiningReport:
 
 def _slug(value: str) -> str:
     cleaned = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
-    return cleaned[:60] or "unknown"
+    return cleaned[:46] or "unknown"
 
 
 def mine_failures(
