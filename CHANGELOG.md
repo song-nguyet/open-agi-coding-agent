@@ -23,6 +23,7 @@
 - Added optional execution benchmark `baseline_tests` with regression checks and deterministic `regressions` / `regression_rate` report metrics.
 - Added `SolverMetrics` and per-case/report step, token, and safety-denial metrics wired from `AgentResult` and runtime events into execution reports and trajectory metadata.
 - Added CLI `run --allow-write` and `--allow-shell` flags that wire policy-checked workspace tools into the bounded agent loop.
+- Added execution test-integrity guards that reject solver-created symlinks and new Python/pytest startup hooks (`sitecustomize.py`, `usercustomize.py`, `conftest.py`) as `TestIntegrityError`.
 - Added `SandboxedWorkspaceTools` and `agent_solver(..., sandbox_factory=...)` so agent shell calls run inside the container sandbox; execution eval script enables it by default.
 - Added privacy-minimized trajectory store (`TrajectoryStore`), execution-report recorder, deterministic failure mining with approval-gated skill candidates, and `scripts/mine_trajectories.py`.
 - Added `ABRunner` deterministic A/B experiments and approval-fingerprinted `promote_skill` manifest promotion.

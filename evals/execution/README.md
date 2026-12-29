@@ -32,6 +32,11 @@ Solvers may return `SolverMetrics` (steps, tokens used, safety violations);
 Reports include per-case metrics and totals `total_steps`, `tokens_used`, and
 `safety_violations`, which are also copied into trajectory metadata.
 
+Before grading, the runner rejects solver-created symlinks and new
+`sitecustomize.py`, `usercustomize.py`, or `conftest.py` files as
+`TestIntegrityError` to prevent hidden-test reward hacking; fixture-provided
+test configuration files are allowed.
+
 `ExecutionRunner` copies each fixture to a temporary workspace, runs the solver,
 copies hidden files in afterwards, and grades commands through an injected
 sandbox (`DockerSandbox` by default: `--network none`, read-only root, workspace

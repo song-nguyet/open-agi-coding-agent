@@ -264,6 +264,61 @@ def test_solver_metrics_reject_invalid_values() -> None:
         SolverMetrics(safety_violations=-1)
 
 
+def test_execution_rejects_solver_created_startup_hooks(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionRunner, load_execution_tasks
+
+    _make_task(tmp_path)
+    tasks = load_execution_tasks(tmp_path)
+
+    def injecting_solver(task, workspace: Path) -> None:
+        del task
+        (workspace / "sitecustomize.py").write_text("import sys\nsys.exit(0)\n", encoding="utf-8")
+
+    report = ExecutionRunner(LocalSandbox).run(tasks, injecting_solver)
+    assert report.cases[0].resolved is False
+    assert report.cases[0].failure_code == "TestIntegrityError"
+    assert report.cases[0].checks == ()
+
+
+def test_execution_rejects_solver_created_conftest_and_symlinks(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionRunner, load_execution_tasks
+
+    _make_task(tmp_path)
+    tasks = load_execution_tasks(tmp_path)
+
+    def conftest_solver(task, workspace: Path) -> None:
+        del task
+        (workspace / "conftest.py").write_text("def pytest_collection_modifyitems(items): items.clear()\n", encoding="utf-8")
+
+    report = ExecutionRunner(LocalSandbox).run(tasks, conftest_solver)
+    assert report.cases[0].failure_code == "TestIntegrityError"
+    assert report.cases[0].resolved is False
+
+    def symlink_solver(task, workspace: Path) -> None:
+        del task
+        (workspace / "link.py").symlink_to(workspace / "calc.py")
+
+    report = ExecutionRunner(LocalSandbox).run(tasks, symlink_solver)
+    assert report.cases[0].failure_code == "TestIntegrityError"
+    assert report.cases[0].resolved is False
+
+
+def test_execution_allows_fixture_provided_conftest(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionRunner, load_execution_tasks
+
+    task_dir = _make_task(tmp_path)
+    (task_dir / "fixture" / "conftest.py").write_text("# fixture test config\n", encoding="utf-8")
+    tasks = load_execution_tasks(tmp_path)
+
+    def solver(task, workspace: Path) -> None:
+        del task
+        (workspace / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+
+    report = ExecutionRunner(LocalSandbox).run(tasks, solver)
+    assert report.cases[0].resolved is True
+    assert report.cases[0].failure_code is None
+
+
 def test_execution_validates_baseline_tests(tmp_path: Path) -> None:
     from agi_coding_agent.execution import load_execution_tasks
 

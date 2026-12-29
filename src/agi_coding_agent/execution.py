@@ -228,6 +228,22 @@ class ExecutionReport:
         }
 
 
+def _test_integrity_issue(fixture: Path, workspace: Path) -> str | None:
+    for path in sorted(workspace.rglob("*")):
+        if path.is_symlink():
+            return "solver-created symlink"
+        relative = path.relative_to(workspace)
+        if path.name in {"sitecustomize.py", "usercustomize.py", "conftest.py"} and not (
+            fixture / relative
+        ).exists():
+            return f"solver-created test hook: {relative}"
+        if any(part in {"sitecustomize", "usercustomize"} for part in relative.parts) and not (
+            fixture / relative
+        ).exists():
+            return f"solver-created test hook: {relative}"
+    return None
+
+
 class ExecutionRunner:
     """Copy a fixture, run a solver, then grade with hidden tests in a sandbox."""
 
@@ -256,6 +272,8 @@ class ExecutionRunner:
                 except Exception as exc:  # noqa: BLE001 - isolate solver failure per task
                     failure_code = type(exc).__name__
                 checks: list[ExecutionCheck] = []
+                if failure_code is None and _test_integrity_issue(task.fixture, workspace) is not None:
+                    failure_code = "TestIntegrityError"
                 if failure_code is None:
                     sandbox = self.sandbox_factory(workspace)
                     check_groups = (
