@@ -52,4 +52,8 @@ python scripts/run_execution_eval.py --provider openai-compatible \
   --allow-write --fail-on-failure
 ```
 
-Real benchmark tasks and hidden-test licensing are still Phase 1 deliverables.
+The synthetic smoke suite currently includes `example_fix_add`,
+`example-fix-parse-positive`, `example-fix-rotate`, and `example-fix-slugify`;
+they exercise hidden files, baseline regression checks, and reference fixes,
+not benchmark claims. Real benchmark tasks and hidden-test licensing are still
+Phase 1 deliverables.

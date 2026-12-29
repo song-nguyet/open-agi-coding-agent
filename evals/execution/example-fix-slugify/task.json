@@ -1,0 +1,10 @@
+{
+  "task_id": "example-fix-slugify",
+  "prompt": "Fix slugify so it lowercases text, replaces runs of non-alphanumeric characters with a single hyphen, and trims leading/trailing hyphens.",
+  "baseline_tests": [
+    ["python", "-c", "from slug import slugify; assert slugify('abc') == 'abc'"]
+  ],
+  "hidden_tests": [
+    ["python", "-c", "from slug import slugify; assert slugify('Hello, World!') == 'hello-world'; assert slugify('  A  B  ') == 'a-b'; assert slugify('') == ''; assert slugify('A--B') == 'a-b'"]
+  ]
+}

@@ -49,8 +49,9 @@ class EditingProvider:
 
 
 def test_agent_solver_fixes_example_task_end_to_end() -> None:
-    tasks = load_execution_tasks(SUITE)
-    assert [task.task_id for task in tasks] == ["example-fix-add"]
+    all_tasks = load_execution_tasks(SUITE)
+    tasks = tuple(task for task in all_tasks if task.task_id == "example-fix-add")
+    assert len(tasks) == 1
     provider = EditingProvider()
     solver = agent_solver(provider, policy=Policy(allow_write=True), max_steps=4)
     report = ExecutionRunner(LocalSandbox).run(tasks, solver)

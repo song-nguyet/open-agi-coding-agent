@@ -1,0 +1,10 @@
+{
+  "task_id": "example-fix-parse-positive",
+  "prompt": "Fix parse_positive so it strips whitespace, returns a positive integer, and raises ValueError for zero, negative, or non-integer input.",
+  "baseline_tests": [
+    ["python", "-c", "from parse import parse_positive; assert parse_positive('3') == 3"]
+  ],
+  "hidden_tests": [
+    ["python", "test_parse.py"]
+  ]
+}

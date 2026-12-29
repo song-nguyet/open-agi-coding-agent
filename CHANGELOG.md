@@ -25,6 +25,7 @@
 - Added CLI `run --allow-write` and `--allow-shell` flags that wire policy-checked workspace tools into the bounded agent loop.
 - Added execution test-integrity guards that reject solver-created symlinks and new Python/pytest startup hooks (`sitecustomize.py`, `usercustomize.py`, `conftest.py`) as `TestIntegrityError`.
 - Added `agi-coding-agent trace` viewer for redacted JSONL traces with event limits and JSON output, and fixed `scripts/run_verified_task.py` to use an external temporary checkpoint directory by default.
+- Expanded the synthetic execution smoke suite with parse-positive, rotate, and slugify fixtures covering hidden files and baseline regression checks.
 - Added `SandboxedWorkspaceTools` and `agent_solver(..., sandbox_factory=...)` so agent shell calls run inside the container sandbox; execution eval script enables it by default.
 - Added privacy-minimized trajectory store (`TrajectoryStore`), execution-report recorder, deterministic failure mining with approval-gated skill candidates, and `scripts/mine_trajectories.py`.
 - Added `ABRunner` deterministic A/B experiments and approval-fingerprinted `promote_skill` manifest promotion.

@@ -1,0 +1,10 @@
+{
+  "task_id": "example-fix-rotate",
+  "prompt": "Implement rotate(values, n) so it returns a new list rotated right by n positions, supports negative n and empty lists, and does not mutate the input.",
+  "baseline_tests": [
+    ["python", "-c", "from listutil import rotate; assert rotate([1, 2], 0) == [1, 2]"]
+  ],
+  "hidden_tests": [
+    ["python", "-c", "from listutil import rotate; values = [1, 2, 3]; assert rotate(values, 1) == [3, 1, 2]; assert rotate(values, -1) == [2, 3, 1]; assert rotate([], 2) == []; assert values == [1, 2, 3]"]
+  ]
+}
