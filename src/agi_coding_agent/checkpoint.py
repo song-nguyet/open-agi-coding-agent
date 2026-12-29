@@ -10,6 +10,8 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from .tracing import redact
+
 IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 CACHE_DIRS = IGNORED_DIRS - {".git"}
 _ID_PATTERN = set("0123456789abcdef")
@@ -179,7 +181,7 @@ class WorkspaceCheckpoint:
                 fromfile=f"a/{relative}" if relative in saved else "/dev/null",
                 tofile=f"b/{relative}" if relative in current else "/dev/null",
             )
-            piece = "".join(diff)
+            piece = redact("".join(diff), max_chars)
             if piece:
                 pieces.append(piece if piece.endswith("\n") else piece + "\n")
         text = "".join(pieces)

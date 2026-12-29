@@ -9,6 +9,7 @@ from pathlib import Path
 from .index import RepositoryIndex
 from .memory import MemoryStore
 from .skills import SkillCatalog, SkillManifest
+from .tracing import redact
 
 _TOKEN_PATTERN = re.compile(r"[^\W_]+", re.UNICODE)
 _STOPWORDS = {
@@ -90,7 +91,7 @@ class ContextAssembler:
             scored.sort(key=lambda item: (-item[0], item[1]))
             for _, record_id, content in scored[: self.max_memory]:
                 memory_ids.append(record_id)
-                memory_lines.append(f"- {content[:500]}")
+                memory_lines.append(f"- {redact(content, 500)}")
 
         skill_ids: list[str] = []
         skill_lines: list[str] = []
@@ -113,7 +114,7 @@ class ContextAssembler:
             for _, _, manifest in scored_skills[: self.max_skills]:
                 skill_ids.append(manifest.skill_id)
                 skill_lines.append(
-                    f"- {manifest.skill_id} v{manifest.version}: {manifest.summary[:300]}"
+                    f"- {manifest.skill_id} v{manifest.version}: {redact(manifest.summary, 300)}"
                 )
 
         files: tuple[str, ...] = ()
@@ -130,7 +131,7 @@ class ContextAssembler:
                 index_refs.append(f"{snippet.path}:{snippet.start_line}-{snippet.end_line}")
                 snippet_lines.append(
                     f"- {snippet.path}:{snippet.start_line}-{snippet.end_line}\n"
-                    f"{snippet.excerpt[:500]}"
+                    f"{redact(snippet.excerpt, 500)}"
                 )
 
         sections: list[str] = []

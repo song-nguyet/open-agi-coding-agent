@@ -100,3 +100,18 @@ def test_checkpoint_patch_is_bounded_and_includes_added_removed(tmp_path: Path) 
     assert len(small) <= 40
     with pytest.raises(CheckpointError):
         cp.patch(manifest.checkpoint_id, max_chars=0)
+
+
+def test_checkpoint_patch_redacts_secret_values(tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "config.py").write_text('api_key = "old-secret-value"\n', encoding="utf-8")
+    cp = WorkspaceCheckpoint(workspace, tmp_path / "cp")
+    manifest = cp.create()
+    (workspace / "config.py").write_text('api_key = "new-secret-value"\n', encoding="utf-8")
+    patch = cp.patch(manifest.checkpoint_id)
+    assert "old-secret-value" not in patch
+    assert "new-secret-value" not in patch
+    assert "[REDACTED]" in patch
+    preview = cp.patch(manifest.checkpoint_id, max_chars=10)
+    assert len(preview) <= 10

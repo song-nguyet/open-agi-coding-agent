@@ -84,6 +84,22 @@ def test_context_assembler_without_sources_is_empty(tmp_path: Path) -> None:
     assert packet.truncated is False
 
 
+def test_context_assembler_redacts_context_secrets(tmp_path: Path) -> None:
+    store = MemoryStore(tmp_path / "memory.jsonl")
+    store.add(new_memory("token=memory-secret fix guidance", "src:test", approved=True))
+    skills_dir = tmp_path / "skills"
+    skills_dir.mkdir()
+    _write_skill(skills_dir, "fix-secret", "password=skill-secret fix workflow")
+    assembler = ContextAssembler(
+        memory_store=store,
+        skill_catalog=SkillCatalog(skills_dir),
+    )
+    packet = assembler.build("fix secret")
+    assert "memory-secret" not in packet.text
+    assert "skill-secret" not in packet.text
+    assert "[REDACTED]" in packet.text
+
+
 class LocalSandbox:
     def __init__(self, workspace: Path) -> None:
         self.workspace = workspace

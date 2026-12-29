@@ -27,6 +27,7 @@
 - Added `agi-coding-agent trace` viewer for redacted JSONL traces with event limits and JSON output, and fixed `scripts/run_verified_task.py` to use an external temporary checkpoint directory by default.
 - Expanded the synthetic execution smoke suite with parse-positive, rotate, and slugify fixtures covering hidden files and baseline regression checks.
 - Wired approved memory and repository-index context options (`--memory-file`, `--index-file`, `--build-index`) into `scripts/run_fix_pipeline.py`.
+- Redacted secret values from checkpoint unified diffs and from approved-memory, skill, and code-snippet context assembly.
 - Added `SandboxedWorkspaceTools` and `agent_solver(..., sandbox_factory=...)` so agent shell calls run inside the container sandbox; execution eval script enables it by default.
 - Added privacy-minimized trajectory store (`TrajectoryStore`), execution-report recorder, deterministic failure mining with approval-gated skill candidates, and `scripts/mine_trajectories.py`.
 - Added `ABRunner` deterministic A/B experiments and approval-fingerprinted `promote_skill` manifest promotion.
