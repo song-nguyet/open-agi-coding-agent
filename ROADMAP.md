@@ -14,7 +14,7 @@ A generalist software agent that can solve unfamiliar engineering tasks through 
 - [x] **M5 — Multi-agent harness:** bounded sequential role workflow and comparison metrics; benefit still requires benchmark evidence.
 - [x] **M6 — GitHub draft workflow foundation:** offline issue-to-draft preview and approval-bound injected transport; no push/merge/ready operation.
 - [x] **M7 — Research harness:** deterministic strategy routing and privacy-minimized experiment exports; no automatic training or policy updates.
-- [ ] **M8 — v1.0 release gate:** compatibility policy documented; stable API, security review, benchmark evidence, and release approval still required.
+- [ ] **M8 — v1.0 release gate:** compatibility policy documented and release pipeline automation/docs landed (reproducible double-build, checksums, Sigstore signing, approval-bound publish); stable API, human security review, benchmark evidence, and recorded maintainer approval still required.
 
 ## First 90 days
 

@@ -64,6 +64,22 @@ agi-coding-agent draft-preview owner/repo 42 "Investigate issue" agent/issue-42 
 python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing
 ```
 
+## Release pipeline
+
+Release artifacts are built reproducibly twice, checksummed, verified, and
+signed with Sigstore in GitHub Actions. Publishing uses PyPI trusted publishing
+in a protected `release` environment and requires a matching approval record.
+
+```bash
+python scripts/build_release.py --output-dir dist
+python scripts/verify_release.py --dist dist --expected-commit "$(git rev-parse HEAD)"
+```
+
+See [docs/release/process.md](docs/release/process.md) for the full procedure
+and [docs/release/migration-and-rollback.md](docs/release/migration-and-rollback.md)
+for compatibility and rollback rules. The package remains pre-1.0 until human
+review and approval gates pass.
+
 See [M4–M8 architecture notes](docs/architecture/m4-m8.md) for boundaries and current limitations.
 
 ## Safety defaults

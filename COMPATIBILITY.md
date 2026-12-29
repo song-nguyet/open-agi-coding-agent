@@ -23,8 +23,15 @@ A v1.0 release requires all of the following:
 - clean benchmark and regression report with failures included;
 - dependency and security review by maintainers;
 - permission and prompt-injection review for every enabled capability;
-- reproducible package build and release artifact checksums;
-- changelog, migration notes, and rollback plan;
-- maintainer approval of remaining known risks.
+- reproducible double-build and verified `SHA256SUMS` / `release-manifest.json`
+  via `scripts/build_release.py` and `scripts/verify_release.py`;
+- signed artifacts and an approval record in `docs/release/approvals/<version>.json`
+  matching the exact package version and source commit, with every required
+  gate linked to evidence, recorded known risks, and rollback/migration refs;
+- changelog, migration notes, and rollback plan (see
+  `docs/release/migration-and-rollback.md`);
+- maintainer approval of remaining known risks through the protected GitHub
+  `release` environment.
 
-Passing tests or publishing this policy alone does not satisfy the security-review gate.
+See `docs/release/process.md` for the procedure. Passing tests or publishing
+this policy alone does not satisfy the security-review gate.

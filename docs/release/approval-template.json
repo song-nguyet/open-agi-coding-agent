@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "package": "open-agi-coding-agent",
+  "version": "0.1.0.dev0",
+  "source_commit": "REPLACE_WITH_40_CHARACTER_LOWERCASE_HEX_SHA",
+  "approved_by": "",
+  "approved_at": "",
+  "gates": {
+    "lint": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "type_check": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "tests": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "cli_smoke": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "benchmark": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "reproducible_build": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "security_review": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "dependency_review": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "capability_review": {
+      "status": "pending",
+      "evidence": ""
+    }
+  },
+  "known_risks": [],
+  "rollback_plan": "docs/release/migration-and-rollback.md",
+  "migration_notes": "docs/release/migration-and-rollback.md"
+}

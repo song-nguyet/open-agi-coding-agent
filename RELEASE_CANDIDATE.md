@@ -11,11 +11,18 @@ This repository remains `0.1.0.dev0`. The following checks are automated evidenc
 - CLI help/version/run/draft-preview smoke checks;
 - 50-task planning-smoke benchmark with schema-versioned report;
 - draft transport contract tests;
-- security regression tests.
+- security regression tests;
+- reproducible double-build with `scripts/build_release.py`, deterministic
+  `SHA256SUMS` and `release-manifest.json`;
+- manifest/approval verification with `scripts/verify_release.py`;
+- Sigstore keyless signing and protected-environment PyPI trusted-publishing
+  workflow requiring a matching approval record for the exact source commit;
+- release process, migration/rollback notes, and approval template under
+  `docs/release/`.
 
 ## Not yet a v1.0 claim
 
-The benchmark is a planning-smoke suite over synthetic metadata. It does not prove implementation success, coding ability, or AGI. The security checklist still requires human review, dependency/build review, and recorded known risks before a v1.0 release.
+The benchmark is a planning-smoke suite over synthetic metadata. It does not prove implementation success, coding ability, or AGI. The security checklist still requires human review, dependency/build review, and recorded known risks before a v1.0 release. The release pipeline verifies evidence shape and artifact integrity; an approval JSON file is policy evidence, not a substitute for maintainer review or a cryptographic identity proof.
 
 ## Release procedure
 

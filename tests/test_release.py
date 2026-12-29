@@ -469,3 +469,23 @@ def test_verify_release_cli_success_and_failures(tmp_path: Path, capsys) -> None
     wheel.write_bytes(b"tampered")
     assert main(["--dist", str(dist)]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_release_docs_and_approval_template_match_required_gates() -> None:
+    root = Path(__file__).resolve().parents[1]
+    template = json.loads((root / "docs/release/approval-template.json").read_text(encoding="utf-8"))
+    assert template["schema_version"] == 1
+    assert template["package"] == PACKAGE_NAME
+    assert template["version"] == VERSION
+    assert set(template["gates"]) == set(REQUIRED_GATES)
+    assert all(entry["status"] == "pending" for entry in template["gates"].values())
+    assert template["rollback_plan"] == "docs/release/migration-and-rollback.md"
+    assert template["migration_notes"] == "docs/release/migration-and-rollback.md"
+
+    process = (root / "docs/release/process.md").read_text(encoding="utf-8").lower()
+    assert "source_commit" in process
+    assert "sha256sum" in process
+    assert "sigstore" in process
+    migration = (root / "docs/release/migration-and-rollback.md").read_text(encoding="utf-8").lower()
+    assert "yank" in migration
+    assert "rollback" in migration
