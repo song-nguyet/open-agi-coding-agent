@@ -78,6 +78,47 @@ def test_agent_run_accepts_tools(workspace: Path) -> None:
     assert result.status == "completed"
 
 
+def test_runtime_bounds_conversation_history_by_context_budget(workspace: Path) -> None:
+    (workspace / "big.txt").write_text("x" * 2000, encoding="utf-8")
+
+    class ConversationProvider:
+        def __init__(self) -> None:
+            self.calls: list[tuple[object, ...]] = []
+
+        def complete_conversation(self, messages):
+            self.calls.append(messages)
+            if len(self.calls) == 1:
+                return ProviderResponse(
+                    "",
+                    tokens_used=1,
+                    done=False,
+                    tool_calls=(ToolCall("c1", "read_file", {"path": "big.txt"}),),
+                )
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = ConversationProvider()
+    tools = workspace_registry(WorkspaceTools(workspace))
+    result = BoundedRuntime(
+        RuntimeConfig(max_steps=3, max_tokens=50, max_context_chars=300)
+    ).run(
+        Task("Read big", str(workspace)),
+        provider,
+        tools=tools,
+        policy=Policy(),
+    )
+    assert result.status == "completed"
+    assert len(provider.calls) == 2
+    second = provider.calls[1]
+    assert second[0].content == "Read big"
+    total = 0
+    for message in second:
+        total += len(message.content)
+        for call in message.tool_calls:
+            total += len(call.name) + len(str(call.arguments))
+    assert total <= 300
+    assert any("x" * 2000 not in message.content for message in second[1:])
+
+
 def test_agent_run_advertises_tool_specs_to_tool_aware_provider(workspace: Path) -> None:
     class ToolAwareProvider:
         def __init__(self) -> None:

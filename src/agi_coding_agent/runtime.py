@@ -22,9 +22,64 @@ def _append_context(current: str, piece: str, limit: int | None) -> str:
     combined = f"{current}\n{piece}".strip() if current else piece
     if limit is None or len(combined) <= limit:
         return combined
+    return _clip_text(combined, limit)
+
+
+def _clip_text(text: str, limit: int) -> str:
+    if limit <= 0:
+        return ""
+    if len(text) <= limit:
+        return text
     if limit <= len(OMITTED_CONTEXT_MARKER):
-        return combined[-limit:]
-    return OMITTED_CONTEXT_MARKER + combined[-(limit - len(OMITTED_CONTEXT_MARKER)):]
+        return text[-limit:]
+    return OMITTED_CONTEXT_MARKER + text[-(limit - len(OMITTED_CONTEXT_MARKER)):]
+
+
+def _message_size(message: ProviderMessage) -> int:
+    return len(message.content) + sum(
+        len(call.name) + len(str(call.arguments)) for call in message.tool_calls
+    )
+
+
+def _trim_messages(
+    messages: list[ProviderMessage], limit: int | None
+) -> tuple[ProviderMessage, ...]:
+    if limit is None or not messages:
+        return tuple(messages)
+    first = messages[0]
+    first_size = _message_size(first)
+    if first_size > limit:
+        non_content = first_size - len(first.content)
+        first = ProviderMessage(
+            first.role,
+            _clip_text(first.content, max(0, limit - non_content)),
+            first.tool_calls,
+            first.tool_call_id,
+            first.tool_name,
+        )
+        first_size = _message_size(first)
+    budget = max(0, limit - first_size)
+    kept: list[ProviderMessage] = []
+    used = 0
+    for message in reversed(messages[1:]):
+        size = _message_size(message)
+        if size <= budget - used:
+            kept.append(message)
+            used += size
+            continue
+        if not kept and budget > 0:
+            non_content = size - len(message.content)
+            clipped = ProviderMessage(
+                message.role,
+                _clip_text(message.content, max(0, budget - non_content)),
+                message.tool_calls,
+                message.tool_call_id,
+                message.tool_name,
+            )
+            if _message_size(clipped) <= budget:
+                kept.append(clipped)
+        break
+    return (first, *reversed(kept))
 
 
 class RuntimeLimitError(RuntimeError):
@@ -142,7 +197,9 @@ class BoundedRuntime:
             if state.step_count >= self.config.max_steps:
                 raise RuntimeLimitError("task exceeded step budget")
             if conversation is not None:
-                response: ProviderResponse = conversation.complete_conversation(tuple(messages))
+                response: ProviderResponse = conversation.complete_conversation(
+                    _trim_messages(messages, self.config.max_context_chars)
+                )
             else:
                 response = provider.complete(task, state.context)
             if response.tokens_used < 0:

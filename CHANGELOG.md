@@ -45,6 +45,7 @@
 - Added optional cost budgets (`Pricing`, `RuntimeConfig.max_cost_usd`) and provider input/output token split reporting.
 - Added `--memory-file`, `--index-file`, and `--build-index` context options to `scripts/run_best_of_n.py`.
 - Redacted secret values in execution and verified-runner check outputs/argv and retry feedback, preventing credential leakage into reports or prompts.
+- Bounded structured provider conversation history by `RuntimeConfig.max_context_chars`, trimming older messages and long tool observations while preserving the initial task prompt.
 - Added `ProviderRoleRunner` for bounded provider-backed `SequentialWorkflow` roles.
 - Added `BestOfNRunner` independent verified sampling with deterministic reports and `scripts/run_best_of_n.py`.
 
