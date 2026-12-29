@@ -10,6 +10,11 @@ from agi_coding_agent.execution import ExecutionRunner, agent_solver, load_execu
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import ModelProvider, create_provider_from_env
 from agi_coding_agent.sandbox import DockerSandbox
+from agi_coding_agent.trajectory import (
+    TrajectoryStore,
+    mine_failures,
+    records_from_execution_report,
+)
 
 
 def _provider(name: str) -> ModelProvider:
@@ -25,6 +30,8 @@ def main() -> int:
     parser.add_argument("--allow-write", action="store_true", help="Grant workspace write tool")
     parser.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tool")
     parser.add_argument("--fail-on-failure", action="store_true")
+    parser.add_argument("--trajectory", type=Path, help="Append redacted trajectory metadata JSONL")
+    parser.add_argument("--mine-failures", type=Path, help="Write deterministic failure mining report")
     args = parser.parse_args()
     tasks = load_execution_tasks(args.suite)
     if not tasks:
@@ -38,6 +45,16 @@ def main() -> int:
     )
     report = ExecutionRunner().run(tasks, solver)
     ExecutionRunner.export(report, args.output)
+    if args.trajectory is not None:
+        store = TrajectoryStore(args.trajectory)
+        existing = {record.record_id for record in store.records()}
+        model = os.environ.get("AGI_MODEL_NAME", "").strip() or "unknown"
+        for record in records_from_execution_report(report, provider=args.provider, model=model):
+            if record.record_id not in existing:
+                store.add(record)
+                existing.add(record.record_id)
+        if args.mine_failures is not None:
+            mine_failures(store.records()).write(args.mine_failures)
     print(
         f"mode={report.evaluation_mode} tasks={report.total} "
         f"resolve_rate={(report.resolve_rate or 0.0):.3f} report={args.output}"
