@@ -35,7 +35,7 @@ def test_cli_openai_provider_is_configurable_without_network(capsys, workspace, 
     seen = {}
 
     class FakeProvider:
-        def __init__(self, base_url: str, model: str, api_key: str = "") -> None:
+        def __init__(self, base_url: str, model: str, api_key: str = "", **kwargs) -> None:
             seen["base_url"] = base_url
             seen["model"] = model
 
@@ -44,7 +44,7 @@ def test_cli_openai_provider_is_configurable_without_network(capsys, workspace, 
 
             return ProviderResponse("ok", tokens_used=1, done=True)
 
-    monkeypatch.setattr("agi_coding_agent.cli.OpenAICompatibleProvider", FakeProvider)
+    monkeypatch.setattr("agi_coding_agent.provider.OpenAICompatibleProvider", FakeProvider)
     monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
     monkeypatch.setenv("AGI_MODEL_BASE_URL", "http://localhost:8000/v1")
     monkeypatch.setenv("AGI_MODEL_NAME", "local-model")

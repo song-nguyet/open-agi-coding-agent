@@ -12,7 +12,7 @@ from .agent import Agent
 from .config import ConfigurationError, Settings
 from .github_draft import IssueInput, preview_from_issue
 from .models import Task
-from .provider import ModelProvider, OpenAICompatibleProvider
+from .provider import ModelProvider, create_provider_from_env
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -57,13 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "run":
             provider: ModelProvider | None = None
             if settings.provider not in {"none", "dry-run"}:
-                if settings.provider != "openai-compatible":
-                    raise ConfigurationError(f"unsupported provider: {settings.provider}")
-                provider = OpenAICompatibleProvider(
-                    os.environ.get("AGI_MODEL_BASE_URL", ""),
-                    os.environ.get("AGI_MODEL_NAME", ""),
-                    os.environ.get("AGI_MODEL_API_KEY", ""),
-                )
+                provider = create_provider_from_env(settings.provider, os.environ)
             result = Agent(
                 max_steps=settings.max_steps,
                 timeout_seconds=settings.timeout_seconds,

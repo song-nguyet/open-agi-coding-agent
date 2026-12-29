@@ -31,11 +31,16 @@ from .multi_agent import (
     compare_runs,
 )
 from .provider import (
+    PROVIDER_PRESETS,
+    AnthropicProvider,
     DryRunProvider,
+    GeminiProvider,
     ModelProvider,
     OpenAICompatibleProvider,
     ProviderError,
+    ProviderPreset,
     ProviderResponse,
+    create_provider_from_env,
 )
 from .repository import FileContent, PatchTool, RepositoryReader, SearchHit
 from .research import ExperimentResult, ExperimentRunner, Strategy
@@ -44,8 +49,10 @@ from .sandbox import DockerSandbox, SandboxConfig, SandboxResult
 from .skills import SkillCatalog, SkillManifest
 
 __all__ = [
+    "PROVIDER_PRESETS",
     "Agent",
     "AgentResult",
+    "AnthropicProvider",
     "Approval",
     "BenchmarkCase",
     "BenchmarkReport",
@@ -62,6 +69,7 @@ __all__ = [
     "ExperimentResult",
     "ExperimentRunner",
     "FileContent",
+    "GeminiProvider",
     "IssueInput",
     "MemoryRecord",
     "MemoryStore",
@@ -69,6 +77,7 @@ __all__ = [
     "OpenAICompatibleProvider",
     "PatchTool",
     "ProviderError",
+    "ProviderPreset",
     "ProviderResponse",
     "RepositoryReader",
     "RuntimeConfig",
@@ -86,6 +95,7 @@ __all__ = [
     "__version__",
     "acceptance_coverage",
     "compare_runs",
+    "create_provider_from_env",
     "load_execution_tasks",
     "new_memory",
     "preview_from_issue",

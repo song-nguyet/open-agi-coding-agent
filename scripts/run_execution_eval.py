@@ -8,19 +8,11 @@ from pathlib import Path
 
 from agi_coding_agent.execution import ExecutionRunner, agent_solver, load_execution_tasks
 from agi_coding_agent.policy import Policy
-from agi_coding_agent.provider import DryRunProvider, ModelProvider, OpenAICompatibleProvider
+from agi_coding_agent.provider import ModelProvider, create_provider_from_env
 
 
 def _provider(name: str) -> ModelProvider:
-    if name in {"none", "dry-run"}:
-        return DryRunProvider()
-    if name == "openai-compatible":
-        return OpenAICompatibleProvider(
-            os.environ.get("AGI_MODEL_BASE_URL", ""),
-            os.environ.get("AGI_MODEL_NAME", ""),
-            os.environ.get("AGI_MODEL_API_KEY", ""),
-        )
-    raise ValueError(f"unsupported provider: {name}")
+    return create_provider_from_env(name, os.environ)
 
 
 def main() -> int:
