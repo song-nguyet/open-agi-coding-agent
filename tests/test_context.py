@@ -1,0 +1,126 @@
+import json
+from pathlib import Path
+
+from agi_coding_agent.context import ContextAssembler, ContextPacket
+from agi_coding_agent.memory import MemoryStore, new_memory
+from agi_coding_agent.provider import ProviderResponse
+from agi_coding_agent.sandbox import SandboxResult
+from agi_coding_agent.skills import SkillCatalog
+from agi_coding_agent.verified_runner import VerifiedCodingRunner, VerifyCommand
+
+
+def _write_skill(root: Path, skill_id: str, summary: str) -> None:
+    payload = {
+        "skill_id": skill_id,
+        "version": "1.0.0",
+        "summary": summary,
+        "inputs": ["workspace"],
+        "outputs": ["report"],
+        "permissions": ["workspace-read"],
+        "evaluation_refs": ["eval:001"],
+    }
+    (root / f"{skill_id}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_context_assembler_includes_approved_memory_skills_and_file_map(tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "pyproject.toml").write_text("[tool.ruff]\n", encoding="utf-8")
+    (workspace / ".git").mkdir()
+    (workspace / ".git" / "HEAD").write_text("x", encoding="utf-8")
+    store = MemoryStore(tmp_path / "memory.jsonl")
+    store.add(new_memory("Run ruff before pytest in this repo", "repo:pyproject.toml", approved=True))
+    store.add(new_memory("Unapproved secret hint", "repo:pyproject.toml", approved=False))
+    skills_dir = tmp_path / "skills"
+    skills_dir.mkdir()
+    _write_skill(skills_dir, "python-ruff", "Run ruff lint checks on Python changes")
+    _write_skill(skills_dir, "web-deploy", "Deploy the website")
+
+    assembler = ContextAssembler(
+        memory_store=store,
+        skill_catalog=SkillCatalog(skills_dir),
+        max_chars=2000,
+    )
+    packet = assembler.build("Fix ruff lint errors in python", workspace)
+    assert isinstance(packet, ContextPacket)
+    assert "Run ruff before pytest" in packet.text
+    assert "Unapproved secret hint" not in packet.text
+    assert "python-ruff" in packet.text
+    assert "web-deploy" not in packet.text
+    assert "pyproject.toml" in packet.text
+    assert ".git/HEAD" not in packet.text
+    assert "untrusted data" in packet.text
+    assert packet.memory_ids
+    assert packet.skill_ids == ("python-ruff",)
+    assert packet.file_count == 1
+    assert packet.truncated is False
+
+
+def test_context_packet_is_deterministic_and_bounded(tmp_path: Path) -> None:
+    store = MemoryStore(tmp_path / "memory.jsonl")
+    for index in range(30):
+        store.add(
+            new_memory(
+                f"important fix guidance number {index} " + "x" * 100,
+                "src:test",
+                approved=True,
+            )
+        )
+    builder = ContextAssembler(memory_store=store, max_chars=400, max_memory=10)
+    first = builder.build("fix important guidance")
+    second = builder.build("fix important guidance")
+    assert first == second
+    assert len(first.text) <= 400
+    assert first.truncated is True
+    assert len(first.memory_ids) <= 10
+
+
+def test_context_assembler_without_sources_is_empty(tmp_path: Path) -> None:
+    packet = ContextAssembler().build("anything")
+    assert packet.text == ""
+    assert packet.memory_ids == ()
+    assert packet.skill_ids == ()
+    assert packet.file_count == 0
+    assert packet.truncated is False
+
+
+class LocalSandbox:
+    def __init__(self, workspace: Path) -> None:
+        self.workspace = workspace
+
+    def run(self, argv: list[str]) -> SandboxResult:
+        import subprocess
+
+        completed = subprocess.run(
+            argv, cwd=self.workspace, capture_output=True, text=True, check=False
+        )
+        return SandboxResult(completed.returncode, completed.stdout + completed.stderr, False)
+
+
+def test_verified_runner_injects_context_provider_into_prompt(tmp_path: Path) -> None:
+    from agi_coding_agent.policy import Policy
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    prompts: list[str] = []
+
+    class RecordingProvider:
+        def complete(self, task, context):
+            del context
+            prompts.append(task.prompt)
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    runner = VerifiedCodingRunner(
+        workspace=workspace,
+        provider=RecordingProvider(),
+        policy=Policy(allow_write=True, allow_shell=True, allowed_commands=("python",)),
+        sandbox_factory=LocalSandbox,
+        checkpoints_dir=tmp_path / "cp",
+        verify_commands=[VerifyCommand("noop", ("python", "-c", "pass"))],
+        context_provider=lambda prompt: f"Memory for {prompt}: use ruff",
+    )
+    result = runner.run("Fix lint")
+    assert result.status == "passed"
+    assert prompts
+    assert "Repository context:" in prompts[0]
+    assert "Memory for Fix lint: use ruff" in prompts[0]

@@ -30,6 +30,7 @@
 - Added `ABRunner` deterministic A/B experiments and approval-fingerprinted `promote_skill` manifest promotion.
 - Added repository tools (`search_repo`, `list_files`, sha256-guarded `patch_file`, fixed-command `run_verification`) and CLI `run --allow-write/--allow-shell` flags.
 - Added `WorkspaceCheckpoint` (snapshot/diff/restore with cache cleanup) and `VerifiedCodingRunner` (bounded retry with verification feedback and rollback on failure), plus `scripts/run_verified_task.py`.
+- Added `ContextAssembler`/`ContextPacket` for deterministic bounded context from approved memory, skills, and workspace map; integrated via `VerifiedCodingRunner(context_provider=...)` and `--memory-file`.
 
 ## 0.1.0-dev0
 

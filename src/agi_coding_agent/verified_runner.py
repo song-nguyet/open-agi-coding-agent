@@ -90,6 +90,7 @@ class VerifiedCodingRunner:
         restore_on_failure: bool = True,
         sandbox_factory: SandboxFactory | None = None,
         solver_factory: Callable[..., Solver] = agent_solver,
+        context_provider: Callable[[str], str] | None = None,
     ) -> None:
         if max_attempts < 1:
             raise VerifiedRunError("max_attempts must be positive")
@@ -115,6 +116,7 @@ class VerifiedCodingRunner:
         self.restore_on_failure = restore_on_failure
         self.sandbox_factory: SandboxFactory = sandbox_factory or DockerSandbox
         self.solver_factory = solver_factory
+        self.context_provider = context_provider
 
     def _run_checks(self) -> tuple[VerificationCheck, ...]:
         tools = SandboxedWorkspaceTools(
@@ -151,13 +153,20 @@ class VerifiedCodingRunner:
             timeout_seconds=self.timeout_seconds,
             sandbox_factory=self.sandbox_factory,
         )
+        base_prompt = prompt
+        if self.context_provider is not None:
+            context_text = self.context_provider(prompt)
+            if not isinstance(context_text, str):
+                raise VerifiedRunError("context_provider must return text")
+            if context_text.strip():
+                base_prompt = f"{prompt}\n\nRepository context:\n{context_text.strip()}"
         attempts: list[AttemptRecord] = []
         feedback = ""
         for attempt in range(1, self.max_attempts + 1):
-            text = prompt
+            text = base_prompt
             if feedback:
                 text = (
-                    f"{prompt}\n\nPrevious attempt failed verification. "
+                    f"{base_prompt}\n\nPrevious attempt failed verification. "
                     f"Fix the following issues and try again:\n{feedback}"
                 )
             try:
