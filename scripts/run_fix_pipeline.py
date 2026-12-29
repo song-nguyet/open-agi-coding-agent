@@ -7,7 +7,10 @@ import os
 import tempfile
 from pathlib import Path
 
+from agi_coding_agent.context import ContextAssembler
 from agi_coding_agent.github_draft import IssueInput
+from agi_coding_agent.index import RepositoryIndex
+from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.pipeline import DraftFixPipeline
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
@@ -33,10 +36,26 @@ def main() -> int:
     parser.add_argument("--check", action="append", choices=sorted(CHECKS), default=[])
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--output", type=Path, default=Path("build/fix-pipeline-result.json"))
+    parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
+    parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
+    parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
     policy = Policy(allow_write=True, allow_shell=True)
+    context_provider = None
+    memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
+    repository_index = None
+    if args.index_file is not None:
+        repository_index = RepositoryIndex.load(args.index_file)
+    elif args.build_index:
+        repository_index = RepositoryIndex.build(args.workspace)
+    if memory_store is not None or repository_index is not None:
+        assembler = ContextAssembler(
+            memory_store=memory_store,
+            repository_index=repository_index,
+        )
+        context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
     with tempfile.TemporaryDirectory(prefix="agi-pipeline-checkpoints-") as temporary:
         try:
             pipeline = DraftFixPipeline(
@@ -49,6 +68,7 @@ def main() -> int:
                 head=args.head,
                 base=args.base,
                 max_attempts=args.max_attempts,
+                context_provider=context_provider,
             )
             result = pipeline.run()
         except ValueError as exc:
