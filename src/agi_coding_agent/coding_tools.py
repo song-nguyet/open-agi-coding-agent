@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol, cast
 
+from .patch import apply_unified_patch
 from .policy import Policy
 from .registry import ToolRegistry, ToolSpec
 from .repository import PatchTool, RepositoryReader, SearchHit
@@ -181,6 +182,21 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
         )
         registry.register(
             ToolSpec(
+                "apply_patch",
+                "write",
+                "Apply a strict unified diff atomically inside the workspace.",
+                _object_schema(
+                    {
+                        "patch": {"type": "string"},
+                        "dry_run": {"type": "boolean"},
+                    },
+                    ["patch"],
+                ),
+            ),
+            lambda args: _apply_patch_tool(tools, args),
+        )
+        registry.register(
+            ToolSpec(
                 "run_verification",
                 "shell",
                 "Run a fixed test, lint, or type check command.",
@@ -269,6 +285,20 @@ def _shell(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     if result.timed_out:
         raise ToolArgumentError("command timed out")
     return f"exit_code={result.returncode}\n{result.output}"
+
+
+def _apply_patch_tool(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    patch_text = _string_arg(args, "patch")
+    dry_run = args.get("dry_run", False)
+    if not isinstance(dry_run, bool):
+        raise ToolArgumentError("dry_run must be a boolean")
+    result = apply_unified_patch(tools.workspace, patch_text, tools.policy, dry_run=dry_run)
+    labels = {"add": "added", "modify": "modified", "delete": "deleted"}
+    prefix = "dry-run: " if result.dry_run else ""
+    return prefix + "; ".join(
+        f"{labels[stat.action]} {stat.path} (+{stat.added}/-{stat.removed})"
+        for stat in result.files
+    )
 
 
 def _verification(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
