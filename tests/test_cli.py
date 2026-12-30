@@ -480,6 +480,39 @@ def test_cli_context_preview_builds_memory_and_index_context(tmp_path, capsys) -
     assert payload["file_count"] == 1
 
 
+def test_cli_context_preview_includes_skills_catalog(capsys, workspace) -> None:
+    skills = workspace / "skills"
+    skills.mkdir()
+    (skills / "ruff.json").write_text(
+        json.dumps(
+            {
+                "skill_id": "python-ruff",
+                "version": "1.0.0",
+                "summary": "Run ruff lint checks",
+                "inputs": ["workspace"],
+                "outputs": ["report"],
+                "permissions": ["workspace-read"],
+                "evaluation_refs": ["eval:001"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    exit_code = main(
+        [
+            "context",
+            "fix ruff lint",
+            "--workspace",
+            str(workspace),
+            "--skills-dir",
+            str(skills),
+        ]
+    )
+    assert exit_code == 0
+    output = capsys.readouterr().out
+    assert "python-ruff" in output
+    assert "Skills:" in output
+
+
 def test_cli_context_preview_without_sources(capsys, workspace) -> None:
     assert main(["context", "anything", "--workspace", str(workspace)]) == 0
     assert capsys.readouterr().out.strip() == ""

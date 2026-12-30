@@ -24,6 +24,7 @@ from .registry import ToolRegistry
 from .reviewer import DiffReviewer
 from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
+from .skills import SkillCatalog
 from .tools import WorkspaceTools
 from .tracing import JsonlTraceSink, load_trace, render_trace
 
@@ -50,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
     run.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     run.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
+    run.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory")
     run.add_argument("--max-context-chars", type=int, default=None)
     run.add_argument("--max-cost-usd", type=float, default=None)
     run.add_argument("--price-input-per-million", type=float, default=None)
@@ -84,6 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--memory-file", type=Path, help="Approved memory JSONL")
     context.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON")
     context.add_argument("--build-index", action="store_true")
+    context.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory")
     context.add_argument("--max-chars", type=int, default=4000)
     context.add_argument("--json", action="store_true", help="Emit structured JSON")
     return parser
@@ -166,9 +169,11 @@ def main(argv: list[str] | None = None) -> int:
                 repository_index = RepositoryIndex.load(args.index_file)
             elif args.build_index:
                 repository_index = RepositoryIndex.build(Path(workspace))
-            if memory_store is not None or repository_index is not None:
+            skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
+            if memory_store is not None or repository_index is not None or skill_catalog is not None:
                 packet = ContextAssembler(
                     memory_store=memory_store,
+                    skill_catalog=skill_catalog,
                     repository_index=repository_index,
                 ).build(args.prompt, Path(workspace))
                 if packet.text:
@@ -218,8 +223,10 @@ def main(argv: list[str] | None = None) -> int:
                 repository_index = RepositoryIndex.load(args.index_file)
             elif args.build_index:
                 repository_index = RepositoryIndex.build(Path(workspace))
+            skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
             packet = ContextAssembler(
                 memory_store=memory_store,
+                skill_catalog=skill_catalog,
                 repository_index=repository_index,
                 max_chars=args.max_chars,
             ).build(args.prompt, Path(workspace))
