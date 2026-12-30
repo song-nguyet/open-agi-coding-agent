@@ -693,6 +693,40 @@ def create_provider_from_env(
         from .routing import FallbackProvider
 
         return _wrap_retries(FallbackProvider(tuple(providers)), env)
+    if stripped.lower() == "route":
+        cheap_spec = env.get("AGI_MODEL_CHEAP", "").strip()
+        strong_spec = env.get("AGI_MODEL_STRONG", "").strip()
+        if not cheap_spec or not strong_spec:
+            raise ValueError("AGI_MODEL_CHEAP and AGI_MODEL_STRONG are required for route")
+        threshold_raw = env.get("AGI_MODEL_ROUTE_THRESHOLD", "4000").strip() or "4000"
+        try:
+            threshold = int(threshold_raw)
+        except ValueError as exc:
+            raise ValueError("AGI_MODEL_ROUTE_THRESHOLD must be a positive integer") from exc
+        if threshold < 1:
+            raise ValueError("AGI_MODEL_ROUTE_THRESHOLD must be a positive integer")
+        sub_env = dict(env)
+        sub_env.pop("AGI_MODEL_RETRIES", None)
+        cheap = create_provider_from_env(
+            cheap_spec,
+            sub_env,
+            tools=tools,
+            timeout_seconds=timeout_seconds,
+            max_retries=max_retries,
+        )
+        strong = create_provider_from_env(
+            strong_spec,
+            sub_env,
+            tools=tools,
+            timeout_seconds=timeout_seconds,
+            max_retries=max_retries,
+        )
+        from .routing import RoutingProvider
+
+        return _wrap_retries(
+            RoutingProvider(cheap, strong, threshold_chars=threshold),
+            env,
+        )
     if ":" in stripped and stripped.split(":", 1)[0].strip().lower() not in {"none", "dry-run"}:
         name_part, model_part = stripped.split(":", 1)
         entry_env = dict(env)

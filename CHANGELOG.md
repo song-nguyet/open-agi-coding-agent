@@ -66,6 +66,7 @@
 - Added redacted JSONL trace-path support through `agent_solver`, `VerifiedCodingRunner`, `BestOfNRunner`, `DraftFixPipeline`, CLI `run --trace`, and runner scripts.
 - Added `RetryProvider` bounded exponential backoff and `AGI_MODEL_RETRIES` factory wrapping.
 - Added CLI `context` preview subcommand, `ContextPacket.to_dict()`, and `scripts/run_roles.py` multi-role workflow runner.
+- Added factory `route` provider configuration (`AGI_MODEL_CHEAP`/`AGI_MODEL_STRONG`/`AGI_MODEL_ROUTE_THRESHOLD`).
 
 ## 0.1.0-dev0
 
