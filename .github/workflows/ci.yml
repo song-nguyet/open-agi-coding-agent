@@ -41,6 +41,7 @@ jobs:
           python scripts/run_improvement_cycle.py --help
           python scripts/run_verified_task.py --help
           python scripts/run_best_of_n.py --help
+          python scripts/run_roles.py --help
           python scripts/approve_memory_candidate.py --help
           python scripts/run_execution_eval.py --help
           python scripts/run_execution_smoke.py --help

@@ -1,0 +1,64 @@
+import json
+import sys
+from pathlib import Path
+
+from agi_coding_agent.provider import ProviderResponse
+
+
+class EchoProvider:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.prompts: list[str] = []
+
+    def complete(self, task, context):
+        self.prompts.append(task.prompt)
+        if self.fail:
+            raise RuntimeError("secret failure")
+        return ProviderResponse(f"output-{len(self.prompts)}", tokens_used=1, done=True)
+
+
+def test_run_roles_script_writes_outputs(tmp_path: Path, monkeypatch, capsys) -> None:
+    from scripts import run_roles
+
+    provider = EchoProvider()
+    monkeypatch.setattr(run_roles, "create_provider_from_env", lambda *a, **k: provider)
+    output = tmp_path / "roles.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_roles.py",
+            "Fix bug",
+            "--roles",
+            "architect,coder",
+            "--provider",
+            "openai-compatible",
+            "--output",
+            str(output),
+        ],
+    )
+    assert run_roles.main() == 0
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert payload["completed"] is True
+    assert [role["role"] for role in payload["roles"]] == ["architect", "coder"]
+    assert [role["output"] for role in payload["roles"]] == ["output-1", "output-2"]
+    assert "architect" in provider.prompts[0]
+    assert "output-1" in provider.prompts[1]
+    assert "completed" in capsys.readouterr().out
+
+
+def test_run_roles_script_reports_role_failure(tmp_path: Path, monkeypatch) -> None:
+    from scripts import run_roles
+
+    monkeypatch.setattr(run_roles, "create_provider_from_env", lambda *a, **k: EchoProvider(fail=True))
+    output = tmp_path / "roles.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["run_roles.py", "Fix bug", "--roles", "architect,coder", "--output", str(output)],
+    )
+    assert run_roles.main() == 1
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert payload["completed"] is False
+    assert payload["reason"] == "role_failure"
+    assert payload["roles"][0]["output"] == "failed: RuntimeError"
