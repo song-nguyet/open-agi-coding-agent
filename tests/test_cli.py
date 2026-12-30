@@ -560,3 +560,55 @@ def test_cli_context_includes_skills_and_skills_subcommand(tmp_path, capsys) -> 
 
     assert main(["skills", str(tmp_path / "missing")]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_memory_list_and_delete(tmp_path, capsys) -> None:
+    from agi_coding_agent.memory import MemoryStore, new_memory
+
+    memory_file = tmp_path / "memory.jsonl"
+    store = MemoryStore(memory_file)
+    approved = new_memory("Use pytest for tests", "repo:pyproject.toml", approved=True)
+    unapproved = new_memory("Unreviewed hint", "caller", approved=False)
+    store.add(approved)
+    store.add(unapproved)
+
+    assert main(["memory", "list", "--memory-file", str(memory_file), "--json"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert len(listed) == 2
+    assert {item["approved"] for item in listed} == {True, False}
+
+    assert (
+        main(
+            [
+                "memory",
+                "list",
+                "--memory-file",
+                str(memory_file),
+                "--approved-only",
+                "--query",
+                "pytest",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    filtered = json.loads(capsys.readouterr().out)
+    assert [item["record_id"] for item in filtered] == [approved.record_id]
+
+    assert (
+        main(
+            [
+                "memory",
+                "delete",
+                "--memory-file",
+                str(memory_file),
+                "--record-id",
+                approved.record_id,
+            ]
+        )
+        == 0
+    )
+    assert "deleted" in capsys.readouterr().out
+    assert [item.record_id for item in store.approved()] == []
+    assert main(["memory", "delete", "--memory-file", str(memory_file), "--record-id", "missing"]) == 1
+    assert "not found" in capsys.readouterr().out

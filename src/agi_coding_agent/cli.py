@@ -92,6 +92,16 @@ def build_parser() -> argparse.ArgumentParser:
     skills = subparsers.add_parser("skills", help="List validated skill manifests from a catalog directory")
     skills.add_argument("directory", type=Path)
     skills.add_argument("--json", action="store_true", help="Emit structured JSON")
+    memory = subparsers.add_parser("memory", help="Inspect or delete local memory records")
+    memory_sub = memory.add_subparsers(dest="memory_command", required=True)
+    memory_list = memory_sub.add_parser("list", help="List memory records")
+    memory_list.add_argument("--memory-file", type=Path, required=True)
+    memory_list.add_argument("--approved-only", action="store_true")
+    memory_list.add_argument("--query", default=None)
+    memory_list.add_argument("--json", action="store_true")
+    memory_delete = memory_sub.add_parser("delete", help="Delete one memory record by id")
+    memory_delete.add_argument("--memory-file", type=Path, required=True)
+    memory_delete.add_argument("--record-id", required=True)
     return parser
 
 
@@ -247,6 +257,46 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(packet.text)
             return 0
+        if args.command == "memory":
+            store = MemoryStore(args.memory_file)
+            if args.memory_command == "delete":
+                if not store.delete(args.record_id):
+                    print("record not found")
+                    return 1
+                print(f"deleted {args.record_id}")
+                return 0
+            records = store.approved() if args.approved_only else store.records()
+            if args.query:
+                needle = args.query.casefold()
+                records = tuple(
+                    record
+                    for record in records
+                    if needle in record.content.casefold() or needle in record.source.casefold()
+                )
+            if args.json:
+                print(
+                    json.dumps(
+                        [
+                            {
+                                "record_id": record.record_id,
+                                "content": record.content,
+                                "source": record.source,
+                                "confidence": record.confidence,
+                                "created_at": record.created_at,
+                                "expires_at": record.expires_at,
+                                "approved": record.approved,
+                            }
+                            for record in records
+                        ],
+                        indent=2,
+                        sort_keys=True,
+                    )
+                )
+            else:
+                for record in records:
+                    flag = "approved" if record.approved else "pending"
+                    print(f"{record.record_id} [{flag}] {record.source}: {record.content}")
+            return 0
         if args.command == "skills":
             catalog = _load_skill_catalog(args.directory)
             assert catalog is not None
@@ -256,23 +306,23 @@ def main(argv: list[str] | None = None) -> int:
                     json.dumps(
                         [
                             {
-                                "skill_id": item.skill_id,
-                                "version": item.version,
-                                "summary": item.summary,
-                                "inputs": list(item.inputs),
-                                "outputs": list(item.outputs),
-                                "permissions": list(item.permissions),
-                                "evaluation_refs": list(item.evaluation_refs),
+                                "skill_id": manifest.skill_id,
+                                "version": manifest.version,
+                                "summary": manifest.summary,
+                                "inputs": list(manifest.inputs),
+                                "outputs": list(manifest.outputs),
+                                "permissions": list(manifest.permissions),
+                                "evaluation_refs": list(manifest.evaluation_refs),
                             }
-                            for item in manifests
+                            for manifest in manifests
                         ],
                         indent=2,
                         sort_keys=True,
                     )
                 )
             else:
-                for item in manifests:
-                    print(f"{item.skill_id} v{item.version}: {item.summary}")
+                for manifest in manifests:
+                    print(f"{manifest.skill_id} v{manifest.version}: {manifest.summary}")
             return 0
         if args.command == "trace":
             events = load_trace(Path(args.path), limit=args.limit)
