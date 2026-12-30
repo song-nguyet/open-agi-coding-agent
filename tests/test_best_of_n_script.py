@@ -2,6 +2,7 @@ from pathlib import Path
 
 
 def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, capsys) -> None:
+    import json
     import sys
 
     from agi_coding_agent.memory import MemoryStore, new_memory
@@ -13,6 +14,22 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
     memory_file = tmp_path / "memory.jsonl"
     store = MemoryStore(memory_file)
     store.add(new_memory("Run ruff before pytest", "repo:README", approved=True))
+    skills_dir = tmp_path / "skills"
+    skills_dir.mkdir()
+    (skills_dir / "ruff.json").write_text(
+        json.dumps(
+            {
+                "skill_id": "python-ruff",
+                "version": "1.0.0",
+                "summary": "Run ruff lint checks",
+                "inputs": ["workspace"],
+                "outputs": ["report"],
+                "permissions": ["workspace-read"],
+                "evaluation_refs": ["eval:001"],
+            }
+        ),
+        encoding="utf-8",
+    )
     seen: dict[str, object] = {}
 
     class FakeResult:
@@ -47,6 +64,8 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
             str(workspace),
             "--memory-file",
             str(memory_file),
+            "--skills-dir",
+            str(skills_dir),
             "--build-index",
             "--output",
             str(output),
@@ -57,6 +76,8 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
     assert callable(context_provider)
     text = context_provider("Fix app with ruff pytest")
     assert "Run ruff before pytest" in text
+    assert "python-ruff" in text
+    assert "Skills:" in text
     assert "Workspace files" in text
     assert "app.py" in text
     assert output.read_text(encoding="utf-8") == "{}"
