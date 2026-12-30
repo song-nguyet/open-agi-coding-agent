@@ -37,9 +37,9 @@ def main() -> int:
     parser.add_argument("--checkpoints-dir", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=Path("build/verified-result.json"))
     parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
-    parser.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory for context")
     parser.add_argument("--trace", type=Path, default=None)
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
+    parser.add_argument("--skills-dir", type=Path, default=None)
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     args = parser.parse_args()
     selected = args.check or ["test"]
@@ -47,7 +47,10 @@ def main() -> int:
     policy = Policy(allow_write=True, allow_shell=True)
     context_provider = None
     memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
-    skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
+    try:
+        skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
+    except (OSError, ValueError) as exc:
+        raise SystemExit("error: skill catalog directory is invalid") from exc
     repository_index = None
     if args.index_file is not None:
         repository_index = RepositoryIndex.load(args.index_file)
