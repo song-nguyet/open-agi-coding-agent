@@ -16,6 +16,12 @@ def test_docker_sandbox_command_is_locked_down(workspace: Path) -> None:
     assert command[-3:] == ["python:3.11-slim", "pytest", "-q"]
 
 
+def test_docker_sandbox_drops_privileges(workspace: Path) -> None:
+    command = DockerSandbox(workspace).build_command(["pytest", "-q"])
+    assert command[command.index("--cap-drop") + 1] == "ALL"
+    assert command[command.index("--security-opt") + 1] == "no-new-privileges"
+
+
 def test_docker_sandbox_rejects_invalid_argv(workspace: Path) -> None:
     sandbox = DockerSandbox(workspace)
     with pytest.raises(ValueError):
