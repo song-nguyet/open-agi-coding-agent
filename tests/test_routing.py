@@ -140,3 +140,47 @@ def test_factory_supports_colon_in_model_for_local_provider() -> None:
     )
     # single provider chain element without comma returns concrete provider
     assert provider.model == "llama3:8b"
+
+
+def test_factory_builds_routing_provider_from_env() -> None:
+    provider = create_provider_from_env(
+        "route",
+        {
+            "AGI_MODEL_CHEAP": "deepseek:deepseek-chat",
+            "AGI_MODEL_STRONG": "openrouter:qwen/qwen-2.5-coder",
+            "AGI_MODEL_ROUTE_THRESHOLD": "120",
+            "DEEPSEEK_API_KEY": "dk",
+            "OPENROUTER_API_KEY": "ok",
+        },
+    )
+    assert isinstance(provider, RoutingProvider)
+    assert provider.threshold_chars == 120
+    assert provider.cheap.base_url == "https://api.deepseek.com/v1"
+    assert provider.strong.model == "qwen/qwen-2.5-coder"
+    with pytest.raises(ValueError):
+        create_provider_from_env("route", {"AGI_MODEL_CHEAP": "deepseek:x", "DEEPSEEK_API_KEY": "k"})
+    with pytest.raises(ValueError):
+        create_provider_from_env(
+            "route",
+            {
+                "AGI_MODEL_CHEAP": "ollama:a",
+                "AGI_MODEL_STRONG": "ollama:b",
+                "AGI_MODEL_ROUTE_THRESHOLD": "0",
+            },
+        )
+
+
+def test_factory_route_wraps_retries_once() -> None:
+    from agi_coding_agent.routing import RetryProvider
+
+    provider = create_provider_from_env(
+        "route",
+        {
+            "AGI_MODEL_CHEAP": "ollama:a",
+            "AGI_MODEL_STRONG": "ollama:b",
+            "AGI_MODEL_RETRIES": "2",
+        },
+    )
+    assert isinstance(provider, RetryProvider)
+    assert isinstance(provider.provider, RoutingProvider)
+    assert not isinstance(provider.provider.cheap, RetryProvider)
