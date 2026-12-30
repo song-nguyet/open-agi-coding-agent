@@ -31,6 +31,62 @@ def test_cli_rejects_empty_prompt(capsys, workspace) -> None:
     assert "error:" in capsys.readouterr().err
 
 
+def test_cli_review_infers_changed_files_and_title(tmp_path, monkeypatch, capsys) -> None:
+    from agi_coding_agent.provider import ProviderResponse
+    from agi_coding_agent.reviewer import ReviewDecision
+    from agi_coding_agent.tracing import redact
+
+    diff_file = tmp_path / "change.diff"
+    diff_file.write_text(
+        """--- a/src/a.py
++++ b/src/a.py
+@@ -1,1 +1,1 @@
+-old
++new
+--- /dev/null
++++ b/docs/readme.md
+@@ -0,0 +1,1 @@
++hello
+""",
+        encoding="utf-8",
+    )
+    seen: dict[str, object] = {}
+
+    class RecordingReviewer:
+        def __init__(self, provider, *, max_diff_chars=12_000) -> None:
+            seen["provider"] = provider
+            seen["max_diff_chars"] = max_diff_chars
+
+        def review(self, request, diff, changed_files):
+            seen["request"] = request
+            seen["changed_files"] = changed_files
+            return ReviewDecision(1, True, "approve", redact("ok"), 3)
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr("agi_coding_agent.cli.DiffReviewer", RecordingReviewer)
+    monkeypatch.setattr(
+        "agi_coding_agent.cli.create_provider_from_env",
+        lambda *args, **kwargs: ProviderResponse("done"),
+    )
+    exit_code = main(
+        [
+            "review",
+            str(diff_file),
+            "--title",
+            "Fix pagination",
+            "--json",
+        ]
+    )
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["verdict"] == "approve"
+    assert seen["changed_files"] == (
+        ("modified", "src/a.py"),
+        ("added", "docs/readme.md"),
+    )
+    assert "Fix pagination" in str(seen["request"])
+
+
 def test_cli_run_with_allow_write_executes_workspace_tool(capsys, workspace, monkeypatch) -> None:
     from agi_coding_agent.provider import ProviderResponse
     from agi_coding_agent.registry import ToolCall

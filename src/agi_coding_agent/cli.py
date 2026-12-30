@@ -67,6 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     trace.add_argument("--json", action="store_true", help="Emit structured JSON")
     review = subparsers.add_parser("review", help="Review a unified diff with a configured provider")
     review.add_argument("diff_path", type=Path)
+    review.add_argument("--title", default=None, help="Optional change title for the review request")
     review.add_argument("--request", default="Review the proposed change")
     review.add_argument("--max-diff-chars", type=int, default=12_000)
     review.add_argument("--json", action="store_true", help="Emit structured JSON")
@@ -84,6 +85,34 @@ def _read_text_file(path: Path, label: str) -> str:
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ConfigurationError(f"cannot read {label} file") from exc
+
+
+def _changed_files_from_diff(diff_text: str) -> tuple[tuple[str, str], ...]:
+    changed: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    lines = diff_text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if line.startswith("--- ") and index + 1 < len(lines) and lines[index + 1].startswith("+++ "):
+            old_raw = line[4:].split("\t", 1)[0].strip()
+            new_raw = lines[index + 1][4:].split("\t", 1)[0].strip()
+            old_path = None if old_raw == "/dev/null" else old_raw.removeprefix("a/")
+            new_path = None if new_raw == "/dev/null" else new_raw.removeprefix("b/")
+            path = new_path or old_path
+            if path is not None and path not in seen:
+                seen.add(path)
+                if old_path is None:
+                    status = "added"
+                elif new_path is None:
+                    status = "removed"
+                else:
+                    status = "modified"
+                changed.append((status, path))
+            index += 2
+            continue
+        index += 1
+    return tuple(changed)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -175,7 +204,12 @@ def main(argv: list[str] | None = None) -> int:
             diff_text = _read_text_file(args.diff_path, "diff")
             provider = create_provider_from_env(settings.provider, os.environ)
             reviewer = DiffReviewer(provider, max_diff_chars=args.max_diff_chars)
-            decision = reviewer.review(args.request, diff_text, ())
+            request = args.request
+            if args.title:
+                request = f"{args.title}\n\n{args.request}"
+            decision = reviewer.review(
+                request, diff_text, _changed_files_from_diff(diff_text)
+            )
             if args.json:
                 print(json.dumps(decision.to_dict(), indent=2, sort_keys=True))
             else:
