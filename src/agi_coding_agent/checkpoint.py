@@ -140,6 +140,30 @@ class WorkspaceCheckpoint:
             entries[path] = _Entry(path, sha, size)
         return entries
 
+    def list(self) -> tuple[Checkpoint, ...]:
+        """List valid checkpoint manifests in deterministic id order."""
+        if not self.store_dir.exists():
+            return ()
+        if not self.store_dir.is_dir() or self.store_dir.is_symlink():
+            raise CheckpointError("checkpoint store must be a regular directory")
+        checkpoints: list[Checkpoint] = []
+        for directory in sorted(self.store_dir.iterdir(), key=lambda item: item.name):
+            if not directory.is_dir() or directory.is_symlink():
+                continue
+            manifest = directory / "manifest.json"
+            if not manifest.is_file():
+                continue
+            entries = self._load(directory.name)
+            checkpoints.append(
+                Checkpoint(
+                    directory.name,
+                    manifest,
+                    len(entries),
+                    sum(entry.size for entry in entries.values()),
+                )
+            )
+        return tuple(checkpoints)
+
     def diff(self, checkpoint_id: str) -> tuple[tuple[str, str], ...]:
         saved = self._load(checkpoint_id)
         current_entries = {relative: path for relative, path in self._iter_current()}

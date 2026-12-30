@@ -105,15 +105,15 @@ def build_parser() -> argparse.ArgumentParser:
     memory_delete.add_argument("--record-id", required=True)
     checkpoint = subparsers.add_parser("checkpoint", help="Create, diff, patch, or restore workspace checkpoints")
     checkpoint_sub = checkpoint.add_subparsers(dest="checkpoint_command", required=True)
-    for action in ("create", "diff", "patch", "restore"):
+    for action in ("create", "diff", "patch", "restore", "list"):
         sub = checkpoint_sub.add_parser(action)
         sub.add_argument("--workspace", type=Path, required=True)
         sub.add_argument("--store", type=Path, required=True)
-        if action != "create":
+        if action not in {"create", "list"}:
             sub.add_argument("--checkpoint-id", required=True)
         if action == "patch":
             sub.add_argument("--max-chars", type=int, default=20_000)
-        if action in {"create", "diff", "patch"}:
+        if action in {"create", "diff", "patch", "list"}:
             sub.add_argument("--json", action="store_true")
     return parser
 
@@ -272,6 +272,26 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "checkpoint":
             cp = WorkspaceCheckpoint(args.workspace, args.store)
+            if args.checkpoint_command == "list":
+                checkpoints = cp.list()
+                list_payload = [
+                    {
+                        "checkpoint_id": item.checkpoint_id,
+                        "manifest_path": str(item.manifest_path),
+                        "file_count": item.file_count,
+                        "total_bytes": item.total_bytes,
+                    }
+                    for item in checkpoints
+                ]
+                if args.json:
+                    print(json.dumps(list_payload, indent=2, sort_keys=True))
+                else:
+                    for item in checkpoints:
+                        print(
+                            f"{item.checkpoint_id} files={item.file_count} "
+                            f"bytes={item.total_bytes}"
+                        )
+                return 0
             if args.checkpoint_command == "create":
                 created = cp.create()
                 payload = {

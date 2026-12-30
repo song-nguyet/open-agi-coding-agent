@@ -700,3 +700,17 @@ def test_cli_checkpoint_create_diff_patch_restore(tmp_path, capsys) -> None:
         == 2
     )
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_checkpoint_list_reports_saved_snapshots(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    store = tmp_path / "cp"
+    assert main(["checkpoint", "create", "--workspace", str(workspace), "--store", str(store)]) == 0
+    capsys.readouterr()
+    assert main(["checkpoint", "list", "--workspace", str(workspace), "--store", str(store), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert len(payload) == 1
+    assert payload[0]["file_count"] == 1
+    assert payload[0]["total_bytes"] == 4
