@@ -57,6 +57,17 @@ class MemoryStore:
             raise ValueError("memory record is invalid or too large")
         if not 0.0 <= record.confidence <= 1.0:
             raise ValueError("confidence must be between zero and one")
+        if record.expires_at is not None:
+            if not isinstance(record.expires_at, str) or not record.expires_at.strip():
+                raise ValueError("expires_at must be an ISO-8601 timestamp")
+            try:
+                _parse_time(record.expires_at)
+            except ValueError as exc:
+                raise ValueError("expires_at must be an ISO-8601 timestamp") from exc
+        try:
+            _parse_time(record.created_at)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("created_at must be an ISO-8601 timestamp") from exc
         with self._lock:
             records = list(self._read_all())
             if any(item.record_id == record.record_id for item in records):
@@ -103,8 +114,16 @@ class MemoryStore:
             for line in handle:
                 if not line.strip():
                     continue
-                data = json.loads(line)
-                records.append(MemoryRecord(**data))
+                try:
+                    data = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError("memory file contains invalid JSON") from exc
+                if not isinstance(data, dict):
+                    raise TypeError("memory file must contain JSON objects")
+                try:
+                    records.append(MemoryRecord(**data))
+                except TypeError as exc:
+                    raise ValueError("memory record is invalid") from exc
         return tuple(records)
 
 

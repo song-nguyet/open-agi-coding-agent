@@ -27,6 +27,23 @@ def test_memory_requires_approval_and_provenance(tmp_path: Path) -> None:
     assert store.approved() == ()
 
 
+def test_memory_validates_expiry_and_rejects_corrupt_records(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    store = MemoryStore(tmp_path / "memory.jsonl")
+    good = new_memory("use pytest", "caller", approved=True)
+    with pytest.raises(ValueError):
+        store.add(replace(good, expires_at="not-a-date"))
+    with pytest.raises(ValueError):
+        store.add(replace(good, expires_at=123))  # type: ignore[arg-type]
+    store.add(good)
+    assert len(store.approved()) == 1
+    path = tmp_path / "memory.jsonl"
+    path.write_text('{"record_id": "x"}\n', encoding="utf-8")
+    with pytest.raises(ValueError):
+        store.approved()
+
+
 def test_memory_rejects_oversized_or_duplicate_records(tmp_path: Path) -> None:
     store = MemoryStore(tmp_path / "mem.jsonl", max_record_chars=8)
     record = new_memory("too long string", "caller", approved=True)
