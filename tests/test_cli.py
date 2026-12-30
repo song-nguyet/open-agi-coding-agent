@@ -516,3 +516,47 @@ def test_cli_context_preview_includes_skills_catalog(capsys, workspace) -> None:
 def test_cli_context_preview_without_sources(capsys, workspace) -> None:
     assert main(["context", "anything", "--workspace", str(workspace)]) == 0
     assert capsys.readouterr().out.strip() == ""
+
+
+def test_cli_context_includes_skills_and_skills_subcommand(tmp_path, capsys) -> None:
+    import json as jsonlib
+
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    manifest = {
+        "skill_id": "python-tests",
+        "version": "1.0.0",
+        "summary": "Run pytest and report failures",
+        "inputs": ["workspace"],
+        "outputs": ["report"],
+        "permissions": ["workspace-read"],
+        "evaluation_refs": ["eval:001"],
+    }
+    (skills / "python-tests.json").write_text(jsonlib.dumps(manifest), encoding="utf-8")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+
+    assert main(["skills", str(skills), "--json"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert listed[0]["skill_id"] == "python-tests"
+
+    assert (
+        main(
+            [
+                "context",
+                "Run python tests",
+                "--workspace",
+                str(workspace),
+                "--skills-dir",
+                str(skills),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["skill_ids"] == ["python-tests"]
+    assert "Run pytest and report failures" in packet["text"]
+
+    assert main(["skills", str(tmp_path / "missing")]) == 2
+    assert "error:" in capsys.readouterr().err

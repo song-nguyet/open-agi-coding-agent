@@ -89,7 +89,19 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory")
     context.add_argument("--max-chars", type=int, default=4000)
     context.add_argument("--json", action="store_true", help="Emit structured JSON")
+    skills = subparsers.add_parser("skills", help="List validated skill manifests from a catalog directory")
+    skills.add_argument("directory", type=Path)
+    skills.add_argument("--json", action="store_true", help="Emit structured JSON")
     return parser
+
+
+def _load_skill_catalog(path: Path | None) -> SkillCatalog | None:
+    if path is None:
+        return None
+    try:
+        return SkillCatalog(path)
+    except (OSError, ValueError) as exc:
+        raise ConfigurationError("skill catalog directory is invalid") from exc
 
 
 def _read_text_file(path: Path, label: str) -> str:
@@ -234,6 +246,33 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))
             else:
                 print(packet.text)
+            return 0
+        if args.command == "skills":
+            catalog = _load_skill_catalog(args.directory)
+            assert catalog is not None
+            manifests = catalog.list()
+            if args.json:
+                print(
+                    json.dumps(
+                        [
+                            {
+                                "skill_id": item.skill_id,
+                                "version": item.version,
+                                "summary": item.summary,
+                                "inputs": list(item.inputs),
+                                "outputs": list(item.outputs),
+                                "permissions": list(item.permissions),
+                                "evaluation_refs": list(item.evaluation_refs),
+                            }
+                            for item in manifests
+                        ],
+                        indent=2,
+                        sort_keys=True,
+                    )
+                )
+            else:
+                for item in manifests:
+                    print(f"{item.skill_id} v{item.version}: {item.summary}")
             return 0
         if args.command == "trace":
             events = load_trace(Path(args.path), limit=args.limit)
