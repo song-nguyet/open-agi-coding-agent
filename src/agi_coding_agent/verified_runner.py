@@ -13,7 +13,7 @@ from .execution import ExecutionTask, SandboxFactory, Solver, agent_solver
 from .policy import Policy
 from .provider import ModelProvider
 from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
-from .tracing import redact
+from .tracing import JsonlTraceSink, redact
 
 MAX_FEEDBACK_CHARS = 4_000
 MAX_CHECK_OUTPUT_CHARS = 2_000
@@ -92,6 +92,7 @@ class VerifiedCodingRunner:
         sandbox_factory: SandboxFactory | None = None,
         solver_factory: Callable[..., Solver] = agent_solver,
         context_provider: Callable[[str], str] | None = None,
+        trace_path: Path | None = None,
     ) -> None:
         if max_attempts < 1:
             raise VerifiedRunError("max_attempts must be positive")
@@ -118,6 +119,7 @@ class VerifiedCodingRunner:
         self.sandbox_factory: SandboxFactory = sandbox_factory or DockerSandbox
         self.solver_factory = solver_factory
         self.context_provider = context_provider
+        self.trace_sink = JsonlTraceSink(trace_path) if trace_path is not None else None
 
     def _run_checks(self) -> tuple[VerificationCheck, ...]:
         tools = SandboxedWorkspaceTools(
@@ -146,14 +148,16 @@ class VerifiedCodingRunner:
         self.policy.require_write()
         self.policy.require_shell()
         initial = self.checkpoints.create()
-        solver = self.solver_factory(
-            self.provider,
-            policy=self.policy,
-            max_steps=self.max_steps,
-            max_tokens=self.max_tokens,
-            timeout_seconds=self.timeout_seconds,
-            sandbox_factory=self.sandbox_factory,
-        )
+        solver_kwargs = {
+            "policy": self.policy,
+            "max_steps": self.max_steps,
+            "max_tokens": self.max_tokens,
+            "timeout_seconds": self.timeout_seconds,
+            "sandbox_factory": self.sandbox_factory,
+        }
+        if self.trace_sink is not None:
+            solver_kwargs["sink"] = self.trace_sink
+        solver = self.solver_factory(self.provider, **solver_kwargs)
         base_prompt = prompt
         if self.context_provider is not None:
             context_text = self.context_provider(prompt)

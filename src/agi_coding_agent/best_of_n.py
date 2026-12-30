@@ -68,6 +68,7 @@ class BestOfNRunner:
         check_timeout_seconds: float = 120.0,
         sandbox_factory: SandboxFactory | None = None,
         context_provider: Callable[[str], str] | None = None,
+        trace_path: Path | None = None,
     ) -> None:
         if samples < 1 or samples > 50:
             raise BestOfNError("samples must be between 1 and 50")
@@ -89,6 +90,7 @@ class BestOfNRunner:
                 restore_on_failure=True,
                 sandbox_factory=sandbox_factory,
                 context_provider=context_provider,
+                trace_path=trace_path,
             )
         except VerifiedRunError as exc:
             raise BestOfNError(str(exc)) from exc

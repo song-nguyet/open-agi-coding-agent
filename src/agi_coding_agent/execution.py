@@ -20,7 +20,7 @@ from .provider import ModelProvider
 from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
 from .tools import WorkspaceTools
-from .tracing import redact
+from .tracing import EventSink, redact
 
 MAX_CHECK_OUTPUT_CHARS = 2_000
 
@@ -73,6 +73,7 @@ def agent_solver(
     pricing: Pricing | None = None,
     max_cost_usd: float | None = None,
     max_context_chars: int | None = None,
+    sink: EventSink | None = None,
 ) -> Solver:
     """Build a solver that runs the bounded agent with workspace tools.
 
@@ -100,6 +101,7 @@ def agent_solver(
         ).run(
             Task(task.prompt, str(workspace), task.task_id),
             provider=provider,
+            sink=sink,
             tools=tools,
             policy=active_policy,
         )

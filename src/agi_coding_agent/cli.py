@@ -25,7 +25,7 @@ from .reviewer import DiffReviewer
 from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 from .tools import WorkspaceTools
-from .tracing import load_trace, render_trace
+from .tracing import JsonlTraceSink, load_trace, render_trace
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -54,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-cost-usd", type=float, default=None)
     run.add_argument("--price-input-per-million", type=float, default=None)
     run.add_argument("--price-output-per-million", type=float, default=None)
+    run.add_argument("--trace", type=Path, default=None, help="Write redacted JSONL events to this path")
     draft = subparsers.add_parser("draft-preview", help="Preview a draft PR payload without network access")
     draft.add_argument("repository", help="GitHub owner/name")
     draft.add_argument("issue_number", type=int)
@@ -173,13 +174,20 @@ def main(argv: list[str] | None = None) -> int:
                 raise ConfigurationError(
                     "price input/output per million are required when --max-cost-usd is set"
                 )
+            sink = JsonlTraceSink(args.trace) if args.trace is not None else None
             result = Agent(
                 max_steps=settings.max_steps,
                 timeout_seconds=settings.timeout_seconds,
                 max_context_chars=args.max_context_chars,
                 pricing=pricing,
                 max_cost_usd=args.max_cost_usd,
-            ).run(Task(prompt=prompt, workspace=workspace), provider=provider, tools=tools, policy=policy)
+            ).run(
+                Task(prompt=prompt, workspace=workspace),
+                provider=provider,
+                sink=sink,
+                tools=tools,
+                policy=policy,
+            )
             if args.json:
                 print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
             else:

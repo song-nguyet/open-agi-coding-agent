@@ -42,6 +42,7 @@ def main() -> int:
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     parser.add_argument("--review-provider", default=None, help="Optional provider for a diff review gate")
     parser.add_argument("--review-model", default=None)
+    parser.add_argument("--trace", type=Path, default=None)
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
@@ -79,6 +80,7 @@ def main() -> int:
                 max_attempts=args.max_attempts,
                 context_provider=context_provider,
                 reviewer=reviewer,
+                trace_path=args.trace,
             )
             result = pipeline.run()
         except ValueError as exc:

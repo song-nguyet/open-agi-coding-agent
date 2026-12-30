@@ -428,3 +428,24 @@ def test_cli_apply_patch_missing_file_returns_error(tmp_path, capsys) -> None:
     )
     assert code == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_run_writes_redacted_jsonl_trace(tmp_path, capsys, workspace, monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderError
+
+    class FailingProvider:
+        def complete(self, task, context):
+            del task, context
+            raise ProviderError("auth failed api_key=sk-secret-value")
+
+    trace = tmp_path / "trace.jsonl"
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr("agi_coding_agent.cli.create_provider_from_env", lambda *a, **k: FailingProvider())
+    exit_code = main(
+        ["run", "Do work", "--workspace", str(workspace), "--trace", str(trace)]
+    )
+    assert exit_code == 1
+    text = trace.read_text(encoding="utf-8")
+    assert "task.failed" in text
+    assert "sk-secret-value" not in text
+    assert "[REDACTED]" in text

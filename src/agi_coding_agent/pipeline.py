@@ -80,6 +80,7 @@ class DraftFixPipeline:
         sandbox_factory: SandboxFactory | None = None,
         context_provider: Callable[[str], str] | None = None,
         reviewer: DiffReviewer | None = None,
+        trace_path: Path | None = None,
     ) -> None:
         self.issue = issue
         self.reviewer = reviewer
@@ -98,6 +99,7 @@ class DraftFixPipeline:
             restore_on_failure=restore_on_failure,
             sandbox_factory=sandbox_factory,
             context_provider=context_provider,
+            trace_path=trace_path,
         )
 
     def run(self) -> FixPipelineResult:
