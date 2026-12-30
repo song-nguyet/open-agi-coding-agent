@@ -77,7 +77,7 @@ from .repository import FileContent, PatchTool, RepositoryReader, SearchHit
 from .research import ExperimentResult, ExperimentRunner, Strategy
 from .reviewer import DiffReviewer, ReviewDecision, ReviewerError
 from .roles import ProviderRoleRunner, RoleRunnerError
-from .routing import FallbackProvider, RoutingProvider
+from .routing import FallbackProvider, RetryProvider, RoutingProvider
 from .runtime import BoundedRuntime, Pricing, RuntimeConfig
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools, SandboxResult
 from .self_improve import (
@@ -180,6 +180,7 @@ __all__ = [
     "RepositoryIndex",
     "RepositoryIndexError",
     "RepositoryReader",
+    "RetryProvider",
     "ReviewDecision",
     "ReviewerError",
     "RoleRunnerError",

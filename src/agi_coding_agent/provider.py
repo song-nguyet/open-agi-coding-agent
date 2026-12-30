@@ -624,6 +624,28 @@ PROVIDER_ALIASES: dict[str, str] = {
 }
 
 
+def _retry_count(env: Mapping[str, str]) -> int:
+    raw = env.get("AGI_MODEL_RETRIES", "").strip()
+    if not raw:
+        return 0
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError("AGI_MODEL_RETRIES must be an integer between 0 and 10") from exc
+    if value < 0 or value > 10:
+        raise ValueError("AGI_MODEL_RETRIES must be an integer between 0 and 10")
+    return value
+
+
+def _wrap_retries(provider: ModelProvider, env: Mapping[str, str]) -> ModelProvider:
+    retries = _retry_count(env)
+    if retries == 0:
+        return provider
+    from .routing import RetryProvider
+
+    return RetryProvider(provider, max_attempts=retries + 1)
+
+
 def create_provider_from_env(
     provider_name: str | None = None,
     environ: Mapping[str, str] | None = None,
@@ -643,6 +665,7 @@ def create_provider_from_env(
             if ":" in part:
                 name_part, model_part = part.split(":", 1)
                 entry_env = dict(env)
+                entry_env.pop("AGI_MODEL_RETRIES", None)
                 entry_env["AGI_MODEL_NAME"] = model_part.strip()
                 providers.append(
                     create_provider_from_env(
@@ -654,30 +677,36 @@ def create_provider_from_env(
                     )
                 )
             else:
+                entry_env = dict(env)
+                entry_env.pop("AGI_MODEL_RETRIES", None)
                 providers.append(
                     create_provider_from_env(
                         part,
-                        env,
+                        entry_env,
                         tools=tools,
                         timeout_seconds=timeout_seconds,
                         max_retries=max_retries,
                     )
                 )
         if len(providers) == 1:
-            return providers[0]
+            return _wrap_retries(providers[0], env)
         from .routing import FallbackProvider
 
-        return FallbackProvider(tuple(providers))
+        return _wrap_retries(FallbackProvider(tuple(providers)), env)
     if ":" in stripped and stripped.split(":", 1)[0].strip().lower() not in {"none", "dry-run"}:
         name_part, model_part = stripped.split(":", 1)
         entry_env = dict(env)
+        entry_env.pop("AGI_MODEL_RETRIES", None)
         entry_env["AGI_MODEL_NAME"] = model_part.strip()
-        return create_provider_from_env(
-            name_part.strip(),
-            entry_env,
-            tools=tools,
-            timeout_seconds=timeout_seconds,
-            max_retries=max_retries,
+        return _wrap_retries(
+            create_provider_from_env(
+                name_part.strip(),
+                entry_env,
+                tools=tools,
+                timeout_seconds=timeout_seconds,
+                max_retries=max_retries,
+            ),
+            env,
         )
     name = stripped.lower() or "none"
     if name in {"none", "dry-run"}:
@@ -700,7 +729,7 @@ def create_provider_from_env(
             f"missing API key (set AGI_MODEL_API_KEY or {preset.api_key_env})"
         )
     if preset.kind == "openai":
-        return OpenAICompatibleProvider(
+        provider: ModelProvider = OpenAICompatibleProvider(
             base_url,
             model,
             api_key,
@@ -709,8 +738,8 @@ def create_provider_from_env(
             tools=tools,
             auth_style=preset.auth_style,
         )
-    if preset.kind == "anthropic":
-        return AnthropicProvider(
+    elif preset.kind == "anthropic":
+        provider = AnthropicProvider(
             api_key,
             model,
             base_url=base_url,
@@ -718,11 +747,13 @@ def create_provider_from_env(
             max_retries=max_retries,
             tools=tools,
         )
-    return GeminiProvider(
-        api_key,
-        model,
-        base_url=base_url,
-        timeout_seconds=timeout_seconds,
-        max_retries=max_retries,
-        tools=tools,
-    )
+    else:
+        provider = GeminiProvider(
+            api_key,
+            model,
+            base_url=base_url,
+            timeout_seconds=timeout_seconds,
+            max_retries=max_retries,
+            tools=tools,
+        )
+    return _wrap_retries(provider, env)

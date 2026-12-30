@@ -62,6 +62,7 @@
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.
 - Added CLI `review` and `apply-patch` subcommands with JSON output and policy/dry-run handling.
 - Added redacted JSONL trace-path support through `agent_solver`, `VerifiedCodingRunner`, `BestOfNRunner`, `DraftFixPipeline`, CLI `run --trace`, and runner scripts.
+- Added `RetryProvider` bounded exponential backoff and `AGI_MODEL_RETRIES` factory wrapping.
 
 ## 0.1.0-dev0
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from typing import cast
 
 from .models import Task
@@ -103,3 +105,60 @@ class RoutingProvider:
         if not callable(method):
             raise ProviderError("routed provider does not support structured conversations")
         return cast(ProviderResponse, method(messages))
+
+
+class RetryProvider:
+    """Retry transient provider failures with deterministic exponential backoff."""
+
+    def __init__(
+        self,
+        provider: ModelProvider,
+        *,
+        max_attempts: int = 3,
+        base_delay_seconds: float = 0.5,
+        max_delay_seconds: float = 5.0,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        if (
+            isinstance(max_attempts, bool)
+            or not isinstance(max_attempts, int)
+            or max_attempts < 1
+        ):
+            raise ValueError("max_attempts must be a positive integer")
+        if base_delay_seconds < 0 or max_delay_seconds < base_delay_seconds:
+            raise ValueError("delay bounds must be non-negative and ordered")
+        self.provider = provider
+        self.max_attempts = max_attempts
+        self.base_delay_seconds = base_delay_seconds
+        self.max_delay_seconds = max_delay_seconds
+        self.sleep = sleep
+
+    def _delay(self, attempt: int) -> float:
+        return float(min(self.max_delay_seconds, self.base_delay_seconds * (2 ** (attempt - 1))))
+
+    def complete(self, task: Task, context: str) -> ProviderResponse:
+        errors: list[str] = []
+        for attempt in range(1, self.max_attempts + 1):
+            try:
+                return self.provider.complete(task, context)
+            except (ProviderError, OSError, TimeoutError) as exc:
+                errors.append(type(exc).__name__)
+                if attempt < self.max_attempts:
+                    self.sleep(self._delay(attempt))
+        raise ProviderError("provider failed after retries: " + ",".join(errors))
+
+    def complete_conversation(
+        self, messages: tuple[ProviderMessage, ...]
+    ) -> ProviderResponse:
+        method = getattr(self.provider, "complete_conversation", None)
+        if not callable(method):
+            raise ProviderError("provider does not support structured conversations")
+        errors: list[str] = []
+        for attempt in range(1, self.max_attempts + 1):
+            try:
+                return cast(ProviderResponse, method(messages))
+            except (ProviderError, OSError, TimeoutError) as exc:
+                errors.append(type(exc).__name__)
+                if attempt < self.max_attempts:
+                    self.sleep(self._delay(attempt))
+        raise ProviderError("provider failed after retries: " + ",".join(errors))
