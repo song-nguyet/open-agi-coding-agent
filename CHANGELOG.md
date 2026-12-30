@@ -75,6 +75,7 @@
 - Added CLI `memory list/delete` subcommands and `MemoryStore.records()`.
 - Added CLI `checkpoint create/list/diff/patch/restore` subcommands.
 - Added validated execution report loading, deterministic baseline comparisons, and CLI `compare-reports`.
+- Added `docker_sandbox_factory`, `--sandbox-image` script flags, and `Dockerfile.sandbox` verification image.
 
 ## 0.1.0-dev0
 

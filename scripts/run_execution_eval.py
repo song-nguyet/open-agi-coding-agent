@@ -10,7 +10,7 @@ from agi_coding_agent.execution import ExecutionRunner, agent_solver, load_execu
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import ModelProvider, create_provider_from_env
 from agi_coding_agent.runtime import Pricing
-from agi_coding_agent.sandbox import DockerSandbox
+from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.trajectory import (
     TrajectoryStore,
     mine_failures,
@@ -31,6 +31,7 @@ def main() -> int:
     parser.add_argument("--allow-write", action="store_true", help="Grant workspace write tool")
     parser.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tool")
     parser.add_argument("--fail-on-failure", action="store_true")
+    parser.add_argument("--sandbox-image", default="python:3.11-slim")
     parser.add_argument("--max-context-chars", type=int, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
     parser.add_argument("--price-input-per-million", type=float, default=None)
@@ -53,12 +54,12 @@ def main() -> int:
         _provider(args.provider),
         policy=policy,
         max_steps=args.max_steps,
-        sandbox_factory=DockerSandbox,
+        sandbox_factory=docker_sandbox_factory(args.sandbox_image),
         pricing=pricing,
         max_cost_usd=args.max_cost_usd,
         max_context_chars=args.max_context_chars,
     )
-    report = ExecutionRunner().run(tasks, solver)
+    report = ExecutionRunner(docker_sandbox_factory(args.sandbox_image)).run(tasks, solver)
     ExecutionRunner.export(report, args.output)
     if args.trajectory is not None:
         store = TrajectoryStore(args.trajectory)

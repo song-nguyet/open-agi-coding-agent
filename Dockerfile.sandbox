@@ -1,0 +1,5 @@
+FROM python:3.11-slim
+
+RUN pip install --no-cache-dir "pytest>=8.0" "ruff>=0.8" "mypy>=1.13"
+
+WORKDIR /workspace

@@ -15,6 +15,7 @@ from agi_coding_agent.pipeline import DraftFixPipeline
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.reviewer import DiffReviewer
+from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.verified_runner import VerifyCommand
 
@@ -45,6 +46,7 @@ def main() -> int:
     parser.add_argument("--review-provider", default=None, help="Optional provider for a diff review gate")
     parser.add_argument("--review-model", default=None)
     parser.add_argument("--trace", type=Path, default=None)
+    parser.add_argument("--sandbox-image", default="python:3.11-slim")
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
@@ -89,6 +91,7 @@ def main() -> int:
                 context_provider=context_provider,
                 reviewer=reviewer,
                 trace_path=args.trace,
+                sandbox_factory=docker_sandbox_factory(args.sandbox_image),
             )
             result = pipeline.run()
         except ValueError as exc:

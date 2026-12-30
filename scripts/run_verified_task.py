@@ -38,6 +38,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("build/verified-result.json"))
     parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
     parser.add_argument("--trace", type=Path, default=None)
+    parser.add_argument("--sandbox-image", default="python:3.11-slim")
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--skills-dir", type=Path, default=None)
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")

@@ -37,3 +37,14 @@ def test_docker_sandbox_requires_existing_workspace(tmp_path: Path) -> None:
         DockerSandbox(tmp_path / "missing")
     with pytest.raises(ValueError):
         SandboxConfig(timeout_seconds=0)
+
+
+def test_docker_sandbox_factory_selects_image(workspace: Path) -> None:
+    from agi_coding_agent.sandbox import docker_sandbox_factory
+
+    factory = docker_sandbox_factory("agent-sandbox:test")
+    sandbox = factory(workspace)
+    assert isinstance(sandbox, DockerSandbox)
+    assert sandbox.config.image == "agent-sandbox:test"
+    with pytest.raises(ValueError):
+        docker_sandbox_factory("  ")

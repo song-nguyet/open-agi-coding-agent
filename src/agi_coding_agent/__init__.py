@@ -87,7 +87,13 @@ from .reviewer import DiffReviewer, ReviewDecision, ReviewerError
 from .roles import ProviderRoleRunner, RoleRunnerError
 from .routing import FallbackProvider, RetryProvider, RoutingProvider
 from .runtime import BoundedRuntime, Pricing, RuntimeConfig
-from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools, SandboxResult
+from .sandbox import (
+    DockerSandbox,
+    SandboxConfig,
+    SandboxedWorkspaceTools,
+    SandboxResult,
+    docker_sandbox_factory,
+)
 from .self_improve import (
     ABResult,
     ABRunner,
@@ -230,6 +236,7 @@ __all__ = [
     "compare_runs",
     "create_provider_from_env",
     "create_record",
+    "docker_sandbox_factory",
     "export_memory_candidates",
     "load_execution_report",
     "load_execution_tasks",

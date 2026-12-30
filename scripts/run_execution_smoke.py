@@ -14,6 +14,7 @@ from agi_coding_agent.execution import (
 )
 from agi_coding_agent.patch import apply_unified_patch
 from agi_coding_agent.policy import Policy
+from agi_coding_agent.sandbox import docker_sandbox_factory
 
 
 def run_suite(suite: Path, sandbox_factory: SandboxFactory | None = None) -> ExecutionReport:
@@ -39,9 +40,14 @@ def main() -> int:
     parser.add_argument("--suite", type=Path, default=Path("evals/execution"))
     parser.add_argument("--output", type=Path, default=Path("build/execution-smoke-report.json"))
     parser.add_argument("--fail-on-failure", action="store_true")
+    parser.add_argument("--sandbox-image", default="python:3.11-slim")
     args = parser.parse_args()
     try:
-        report = run_suite(args.suite)
+        factory = docker_sandbox_factory(args.sandbox_image)
+        if args.sandbox_image.strip() == "python:3.11-slim":
+            report = run_suite(args.suite)
+        else:
+            report = run_suite(args.suite, factory)
     except ValueError as exc:
         raise SystemExit(f"error: {exc}") from exc
     ExecutionRunner.export(report, args.output)

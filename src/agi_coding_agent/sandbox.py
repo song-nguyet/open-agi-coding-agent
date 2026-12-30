@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -149,3 +150,15 @@ class DockerSandbox:
         if timed_out:
             return SandboxResult(None, decoded, True)
         return SandboxResult(process.returncode, decoded, False)
+
+
+def docker_sandbox_factory(image: str) -> Callable[[Path], DockerSandbox]:
+    """Build a sandbox factory that uses one container image for every workspace."""
+    if not image.strip():
+        raise ValueError("sandbox image must be non-empty")
+    config = SandboxConfig(image=image.strip())
+
+    def factory(workspace: Path) -> DockerSandbox:
+        return DockerSandbox(workspace, config)
+
+    return factory

@@ -33,6 +33,7 @@ def main() -> int:
     parser.add_argument("--max-steps", type=int, default=8)
     parser.add_argument("--output", type=Path, default=Path("build/best-of-n-result.json"))
     parser.add_argument("--trace", type=Path, default=None)
+    parser.add_argument("--sandbox-image", default="python:3.11-slim")
     parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
     parser.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory for context")
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
