@@ -173,6 +173,30 @@ def test_pipeline_reviewer_approval_keeps_preview_and_rejection_restores(tmp_pat
     assert (ws2 / "calc.py").read_text(encoding="utf-8") == "def add(a, b):\n    return a - b\n"
 
 
+def test_reviewer_reports_input_output_and_cost_metrics(tmp_path: Path) -> None:
+    from agi_coding_agent.reviewer import DiffReviewer
+
+    class ReviewProvider:
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse(
+                "APPROVE\nlooks good",
+                tokens_used=15,
+                done=True,
+                input_tokens=10,
+                output_tokens=5,
+            )
+
+    reviewer = DiffReviewer(ReviewProvider())
+    decision = reviewer.review("Fix", "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\n", ())
+    assert decision.approved is True
+    assert decision.input_tokens == 10
+    assert decision.output_tokens == 5
+    assert decision.tokens_used == 15
+    assert decision.cost_usd == 0.0
+    assert decision.to_dict()["input_tokens"] == 10
+
+
 def test_pipeline_validates_refs_before_running(tmp_path: Path) -> None:
     ws = _setup(tmp_path)
     with pytest.raises(ValueError):

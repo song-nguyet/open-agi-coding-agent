@@ -24,6 +24,9 @@ class ReviewDecision:
     verdict: Verdict
     summary: str
     tokens_used: int
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -89,7 +92,16 @@ class DiffReviewer:
             raise ReviewerError("reviewer did not complete within budgets")
         raw = result.response.strip()
         if not raw:
-            return ReviewDecision(1, False, "invalid", "empty reviewer response", result.state.tokens_used)
+            return ReviewDecision(
+                1,
+                False,
+                "invalid",
+                "empty reviewer response",
+                result.state.tokens_used,
+                result.state.input_tokens,
+                result.state.output_tokens,
+                result.state.cost_usd,
+            )
         first, _, rest = raw.partition("\n")
         original_first = first.strip()
         normalized = original_first.strip("*`# ").upper()
@@ -106,4 +118,13 @@ class DiffReviewer:
             approved = False
             summary = raw
         summary = redact(summary, self.max_summary_chars)
-        return ReviewDecision(1, approved, verdict, summary, result.state.tokens_used)
+        return ReviewDecision(
+            1,
+            approved,
+            verdict,
+            summary,
+            result.state.tokens_used,
+            result.state.input_tokens,
+            result.state.output_tokens,
+            result.state.cost_usd,
+        )

@@ -61,6 +61,7 @@
 - Rejected symlink targets in `JsonlTraceSink` to prevent trace writes escaping through symlinks.
 - Added CLI `--skills-dir` context option for `run` and `context` so declarative skill manifests can enter assembled context.
 - Added `--skills-dir` context support to verified-task, fix-pipeline, and best-of-N scripts.
+- Added input/output token split reporting to runtime state and `ReviewDecision` cost metrics.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.

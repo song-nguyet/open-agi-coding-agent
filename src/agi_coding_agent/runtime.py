@@ -116,6 +116,8 @@ class AgentState:
     task_id: str
     step_count: int = 0
     tokens_used: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
     context: str = ""
     events: list[Event] = field(default_factory=list)
     completed: bool = False
@@ -221,6 +223,8 @@ class BoundedRuntime:
                     raise RuntimeLimitError("task exceeded cost budget")
             state.step_count += 1
             state.tokens_used += response.tokens_used
+            state.input_tokens += response.input_tokens
+            state.output_tokens += response.output_tokens
             state.cost_usd += turn_cost
             last_response = response.text
             if response.text:
