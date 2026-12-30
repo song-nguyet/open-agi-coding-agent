@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .agent import Agent
+from .checkpoint import WorkspaceCheckpoint
 from .coding_tools import WorkspaceToolset, workspace_registry
 from .config import ConfigurationError, Settings
 from .context import ContextAssembler
@@ -102,6 +103,18 @@ def build_parser() -> argparse.ArgumentParser:
     memory_delete = memory_sub.add_parser("delete", help="Delete one memory record by id")
     memory_delete.add_argument("--memory-file", type=Path, required=True)
     memory_delete.add_argument("--record-id", required=True)
+    checkpoint = subparsers.add_parser("checkpoint", help="Create, diff, patch, or restore workspace checkpoints")
+    checkpoint_sub = checkpoint.add_subparsers(dest="checkpoint_command", required=True)
+    for action in ("create", "diff", "patch", "restore"):
+        sub = checkpoint_sub.add_parser(action)
+        sub.add_argument("--workspace", type=Path, required=True)
+        sub.add_argument("--store", type=Path, required=True)
+        if action != "create":
+            sub.add_argument("--checkpoint-id", required=True)
+        if action == "patch":
+            sub.add_argument("--max-chars", type=int, default=20_000)
+        if action in {"create", "diff", "patch"}:
+            sub.add_argument("--json", action="store_true")
     return parser
 
 
@@ -256,6 +269,48 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))
             else:
                 print(packet.text)
+            return 0
+        if args.command == "checkpoint":
+            cp = WorkspaceCheckpoint(args.workspace, args.store)
+            if args.checkpoint_command == "create":
+                created = cp.create()
+                payload = {
+                    "checkpoint_id": created.checkpoint_id,
+                    "manifest_path": str(created.manifest_path),
+                    "file_count": created.file_count,
+                    "total_bytes": created.total_bytes,
+                }
+                if args.json:
+                    print(json.dumps(payload, indent=2, sort_keys=True))
+                else:
+                    print(
+                        f"created {created.checkpoint_id} files={created.file_count} "
+                        f"bytes={created.total_bytes}"
+                    )
+                return 0
+            if args.checkpoint_command == "diff":
+                changes = cp.diff(args.checkpoint_id)
+                if args.json:
+                    print(json.dumps([[status, path] for status, path in changes]))
+                else:
+                    for status, path in changes:
+                        print(f"{status} {path}")
+                return 0
+            if args.checkpoint_command == "patch":
+                patch_text = cp.patch(args.checkpoint_id, max_chars=args.max_chars)
+                if args.json:
+                    print(
+                        json.dumps(
+                            {"checkpoint_id": args.checkpoint_id, "patch": patch_text},
+                            indent=2,
+                            sort_keys=True,
+                        )
+                    )
+                else:
+                    print(patch_text, end="" if patch_text.endswith("\n") else "\n")
+                return 0
+            cp.restore(args.checkpoint_id)
+            print(f"restored {args.checkpoint_id}")
             return 0
         if args.command == "memory":
             store = MemoryStore(args.memory_file)

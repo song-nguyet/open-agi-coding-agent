@@ -612,3 +612,91 @@ def test_cli_memory_list_and_delete(tmp_path, capsys) -> None:
     assert [item.record_id for item in store.approved()] == []
     assert main(["memory", "delete", "--memory-file", str(memory_file), "--record-id", "missing"]) == 1
     assert "not found" in capsys.readouterr().out
+
+
+def test_cli_checkpoint_create_diff_patch_restore(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    store = tmp_path / "cp"
+
+    assert (
+        main(["checkpoint", "create", "--workspace", str(workspace), "--store", str(store), "--json"])
+        == 0
+    )
+    created = json.loads(capsys.readouterr().out)
+    cp_id = created["checkpoint_id"]
+    assert created["file_count"] == 1
+    assert created["total_bytes"] == 4
+
+    (workspace / "a.txt").write_text("two\n", encoding="utf-8")
+    assert (
+        main(
+            [
+                "checkpoint",
+                "diff",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                cp_id,
+                "--json",
+            ]
+        )
+        == 0
+    )
+    diff = json.loads(capsys.readouterr().out)
+    assert diff == [["modified", "a.txt"]]
+
+    assert (
+        main(
+            [
+                "checkpoint",
+                "patch",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                cp_id,
+            ]
+        )
+        == 0
+    )
+    assert "-one" in capsys.readouterr().out
+
+    assert (
+        main(
+            [
+                "checkpoint",
+                "restore",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                cp_id,
+            ]
+        )
+        == 0
+    )
+    assert "restored" in capsys.readouterr().out
+    assert (workspace / "a.txt").read_text(encoding="utf-8") == "one\n"
+
+    assert (
+        main(
+            [
+                "checkpoint",
+                "diff",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                "missing",
+            ]
+        )
+        == 2
+    )
+    assert "error:" in capsys.readouterr().err

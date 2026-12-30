@@ -72,6 +72,7 @@
 - Added factory `route` provider configuration (`AGI_MODEL_CHEAP`/`AGI_MODEL_STRONG`/`AGI_MODEL_ROUTE_THRESHOLD`).
 - Added CLI `skills` listing and `--skills-dir` context integration.
 - Added CLI `memory list/delete` subcommands and `MemoryStore.records()`.
+- Added CLI `checkpoint create/diff/patch/restore` subcommands.
 
 ## 0.1.0-dev0
 
