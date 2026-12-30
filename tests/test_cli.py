@@ -289,3 +289,86 @@ def test_cli_run_without_allow_write_cannot_edit(capsys, workspace, monkeypatch)
     exit_code = main(["run", "Write out", "--workspace", str(workspace), "--json"])
     assert exit_code == 0
     assert not (workspace / "out.txt").exists()
+
+
+def test_cli_review_command_approves_and_rejects(tmp_path, capsys, monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderResponse
+
+    diff_path = tmp_path / "change.diff"
+    diff_path.write_text("--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n", encoding="utf-8")
+
+    class FakeProvider:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse(self.text, tokens_used=2, done=True)
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr(
+        "agi_coding_agent.cli.create_provider_from_env",
+        lambda *a, **k: FakeProvider("APPROVE: looks good"),
+    )
+    assert main(["review", str(diff_path), "--request", "Fix", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["verdict"] == "approve"
+    assert payload["approved"] is True
+
+    monkeypatch.setattr(
+        "agi_coding_agent.cli.create_provider_from_env",
+        lambda *a, **k: FakeProvider("REQUEST_CHANGES: missing test"),
+    )
+    assert main(["review", str(diff_path)]) == 1
+    assert "request_changes" in capsys.readouterr().out
+
+
+def test_cli_apply_patch_dry_run_and_write(tmp_path, capsys, monkeypatch) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    patch_path = tmp_path / "p.diff"
+    patch_path.write_text("--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n", encoding="utf-8")
+    assert main(["apply-patch", str(patch_path), "--workspace", str(workspace), "--dry-run"]) == 2
+    assert "allow-write" in capsys.readouterr().err
+
+    assert (
+        main(
+            [
+                "apply-patch",
+                str(patch_path),
+                "--workspace",
+                str(workspace),
+                "--allow-write",
+                "--dry-run",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["dry_run"] is True
+    assert (workspace / "a.txt").read_text(encoding="utf-8") == "one\n"
+
+    assert (
+        main(["apply-patch", str(patch_path), "--workspace", str(workspace), "--allow-write"])
+        == 0
+    )
+    assert "modified a.txt" in capsys.readouterr().out
+    assert (workspace / "a.txt").read_text(encoding="utf-8") == "two\n"
+
+
+def test_cli_apply_patch_missing_file_returns_error(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    code = main(
+        [
+            "apply-patch",
+            str(tmp_path / "missing.diff"),
+            "--workspace",
+            str(workspace),
+            "--allow-write",
+        ]
+    )
+    assert code == 2
+    assert "error:" in capsys.readouterr().err

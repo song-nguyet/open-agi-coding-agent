@@ -17,9 +17,11 @@ from .github_draft import IssueInput, preview_from_issue
 from .index import RepositoryIndex
 from .memory import MemoryStore
 from .models import Task
+from .patch import apply_unified_patch
 from .policy import Policy
 from .provider import ModelProvider, create_provider_from_env
 from .registry import ToolRegistry
+from .reviewer import DiffReviewer
 from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 from .tools import WorkspaceTools
@@ -63,7 +65,25 @@ def build_parser() -> argparse.ArgumentParser:
     trace.add_argument("path", help="Path to a JSONL trace file")
     trace.add_argument("--limit", type=int, default=1000, help="Maximum number of events")
     trace.add_argument("--json", action="store_true", help="Emit structured JSON")
+    review = subparsers.add_parser("review", help="Review a unified diff with a configured provider")
+    review.add_argument("diff_path", type=Path)
+    review.add_argument("--request", default="Review the proposed change")
+    review.add_argument("--max-diff-chars", type=int, default=12_000)
+    review.add_argument("--json", action="store_true", help="Emit structured JSON")
+    apply_patch = subparsers.add_parser("apply-patch", help="Apply a strict unified diff to the workspace")
+    apply_patch.add_argument("patch_path", type=Path)
+    apply_patch.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
+    apply_patch.add_argument("--allow-write", action="store_true", help="Grant workspace write capability")
+    apply_patch.add_argument("--dry-run", action="store_true", help="Validate and preview without writing")
+    apply_patch.add_argument("--json", action="store_true", help="Emit structured JSON")
     return parser
+
+
+def _read_text_file(path: Path, label: str) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ConfigurationError(f"cannot read {label} file") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -151,8 +171,39 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(render_trace(events))
             return 0
+        if args.command == "review":
+            diff_text = _read_text_file(args.diff_path, "diff")
+            provider = create_provider_from_env(settings.provider, os.environ)
+            reviewer = DiffReviewer(provider, max_diff_chars=args.max_diff_chars)
+            decision = reviewer.review(args.request, diff_text, ())
+            if args.json:
+                print(json.dumps(decision.to_dict(), indent=2, sort_keys=True))
+            else:
+                print(f"{decision.verdict}: {decision.summary}")
+            return 0 if decision.approved else 1
+        if args.command == "apply-patch":
+            if not args.allow_write:
+                raise ConfigurationError("--allow-write is required for apply-patch")
+            patch_text = _read_text_file(args.patch_path, "patch")
+            policy = Policy(allow_write=True)
+            patch_result = apply_unified_patch(
+                Path(workspace), patch_text, policy, dry_run=args.dry_run
+            )
+            if args.json:
+                print(json.dumps(patch_result.to_dict(), indent=2, sort_keys=True))
+            else:
+                labels = {"add": "added", "modify": "modified", "delete": "deleted"}
+                prefix = "dry-run: " if patch_result.dry_run else ""
+                print(
+                    prefix
+                    + "; ".join(
+                        f"{labels[stat.action]} {stat.path} (+{stat.added}/-{stat.removed})"
+                        for stat in patch_result.files
+                    )
+                )
+            return 0
         parser.error("unknown command")
-    except (ConfigurationError, ValueError) as exc:
+    except (ConfigurationError, ValueError, PermissionError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
