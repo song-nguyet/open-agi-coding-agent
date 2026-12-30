@@ -7,6 +7,14 @@ from .benchmark import BenchmarkCase, BenchmarkReport, BenchmarkRunner
 from .best_of_n import BestOfNError, BestOfNResult, BestOfNRunner, SampleOutcome
 from .checkpoint import Checkpoint, CheckpointError, WorkspaceCheckpoint
 from .coding_tools import workspace_registry
+from .comparison import (
+    ExecutionComparison,
+    ReportLoadError,
+    ReportTransition,
+    compare_execution_reports,
+    load_execution_report,
+    render_comparison,
+)
 from .config import Settings
 from .context import ContextAssembler, ContextPacket
 from .execution import (
@@ -139,6 +147,7 @@ __all__ = [
     "DryRunProvider",
     "ExecutionCase",
     "ExecutionCheck",
+    "ExecutionComparison",
     "ExecutionReport",
     "ExecutionRunner",
     "ExecutionTask",
@@ -177,6 +186,8 @@ __all__ = [
     "ProviderPreset",
     "ProviderResponse",
     "ProviderRoleRunner",
+    "ReportLoadError",
+    "ReportTransition",
     "RepositoryIndex",
     "RepositoryIndexError",
     "RepositoryReader",
@@ -215,10 +226,12 @@ __all__ = [
     "acceptance_coverage",
     "apply_unified_patch",
     "approve_memory_candidate",
+    "compare_execution_reports",
     "compare_runs",
     "create_provider_from_env",
     "create_record",
     "export_memory_candidates",
+    "load_execution_report",
     "load_execution_tasks",
     "load_memory_candidates",
     "mcnemar_exact_p",
@@ -231,6 +244,7 @@ __all__ = [
     "promote_skill",
     "promotion_fingerprint",
     "records_from_execution_report",
+    "render_comparison",
     "submit_approved_draft",
     "workspace_registry",
 ]

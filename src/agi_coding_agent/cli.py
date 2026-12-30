@@ -12,6 +12,7 @@ from . import __version__
 from .agent import Agent
 from .checkpoint import WorkspaceCheckpoint
 from .coding_tools import WorkspaceToolset, workspace_registry
+from .comparison import compare_execution_reports, load_execution_report, render_comparison
 from .config import ConfigurationError, Settings
 from .context import ContextAssembler
 from .github_draft import IssueInput, preview_from_issue
@@ -115,6 +116,11 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--max-chars", type=int, default=20_000)
         if action in {"create", "diff", "patch", "list"}:
             sub.add_argument("--json", action="store_true")
+    compare = subparsers.add_parser("compare-reports", help="Compare two execution report JSON files")
+    compare.add_argument("baseline", type=Path)
+    compare.add_argument("candidate", type=Path)
+    compare.add_argument("--json", action="store_true")
+    compare.add_argument("--output", type=Path, default=None)
     return parser
 
 
@@ -269,6 +275,18 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))
             else:
                 print(packet.text)
+            return 0
+        if args.command == "compare-reports":
+            comparison = compare_execution_reports(
+                load_execution_report(args.baseline),
+                load_execution_report(args.candidate),
+            )
+            if args.output is not None:
+                comparison.write(args.output)
+            if args.json:
+                print(json.dumps(comparison.to_dict(), indent=2, sort_keys=True))
+            else:
+                print(render_comparison(comparison))
             return 0
         if args.command == "checkpoint":
             cp = WorkspaceCheckpoint(args.workspace, args.store)
