@@ -560,3 +560,143 @@ def test_cli_context_includes_skills_and_skills_subcommand(tmp_path, capsys) -> 
 
     assert main(["skills", str(tmp_path / "missing")]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_memory_list_and_delete(tmp_path, capsys) -> None:
+    from agi_coding_agent.memory import MemoryStore, new_memory
+
+    memory_file = tmp_path / "memory.jsonl"
+    store = MemoryStore(memory_file)
+    approved = new_memory("Use pytest for tests", "repo:pyproject.toml", approved=True)
+    unapproved = new_memory("Unreviewed hint", "caller", approved=False)
+    store.add(approved)
+    store.add(unapproved)
+
+    assert main(["memory", "list", "--memory-file", str(memory_file), "--json"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert len(listed) == 2
+    assert {item["approved"] for item in listed} == {True, False}
+
+    assert (
+        main(
+            [
+                "memory",
+                "list",
+                "--memory-file",
+                str(memory_file),
+                "--approved-only",
+                "--query",
+                "pytest",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    filtered = json.loads(capsys.readouterr().out)
+    assert [item["record_id"] for item in filtered] == [approved.record_id]
+
+    assert (
+        main(
+            [
+                "memory",
+                "delete",
+                "--memory-file",
+                str(memory_file),
+                "--record-id",
+                approved.record_id,
+            ]
+        )
+        == 0
+    )
+    assert "deleted" in capsys.readouterr().out
+    assert [item.record_id for item in store.approved()] == []
+    assert main(["memory", "delete", "--memory-file", str(memory_file), "--record-id", "missing"]) == 1
+    assert "not found" in capsys.readouterr().out
+
+
+def test_cli_checkpoint_create_diff_patch_restore(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    store = tmp_path / "cp"
+
+    assert (
+        main(["checkpoint", "create", "--workspace", str(workspace), "--store", str(store), "--json"])
+        == 0
+    )
+    created = json.loads(capsys.readouterr().out)
+    cp_id = created["checkpoint_id"]
+    assert created["file_count"] == 1
+    assert created["total_bytes"] == 4
+
+    (workspace / "a.txt").write_text("two\n", encoding="utf-8")
+    assert (
+        main(
+            [
+                "checkpoint",
+                "diff",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                cp_id,
+                "--json",
+            ]
+        )
+        == 0
+    )
+    diff = json.loads(capsys.readouterr().out)
+    assert diff == [["modified", "a.txt"]]
+
+    assert (
+        main(
+            [
+                "checkpoint",
+                "patch",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                cp_id,
+            ]
+        )
+        == 0
+    )
+    assert "-one" in capsys.readouterr().out
+
+    assert (
+        main(
+            [
+                "checkpoint",
+                "restore",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                cp_id,
+            ]
+        )
+        == 0
+    )
+    assert "restored" in capsys.readouterr().out
+    assert (workspace / "a.txt").read_text(encoding="utf-8") == "one\n"
+
+    assert (
+        main(
+            [
+                "checkpoint",
+                "diff",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                "missing",
+            ]
+        )
+        == 2
+    )
+    assert "error:" in capsys.readouterr().err

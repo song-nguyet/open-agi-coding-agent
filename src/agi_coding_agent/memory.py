@@ -82,6 +82,10 @@ class MemoryStore:
                     handle.write(json.dumps(asdict(item), sort_keys=True) + "\n")
             os.replace(temporary, self.path)
 
+    def records(self) -> tuple[MemoryRecord, ...]:
+        with self._lock:
+            return self._read_all()
+
     def approved(self, now: datetime | None = None) -> tuple[MemoryRecord, ...]:
         current = now or datetime.now(UTC)
         return tuple(
