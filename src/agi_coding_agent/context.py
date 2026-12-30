@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from .index import RepositoryIndex
 from .memory import MemoryStore
@@ -27,6 +28,16 @@ class ContextPacket:
     file_count: int
     truncated: bool
     index_refs: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "text": self.text,
+            "memory_ids": list(self.memory_ids),
+            "skill_ids": list(self.skill_ids),
+            "file_count": self.file_count,
+            "truncated": self.truncated,
+            "index_refs": list(self.index_refs),
+        }
 
 
 def _keywords(text: str) -> set[str]:

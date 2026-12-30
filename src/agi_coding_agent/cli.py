@@ -78,6 +78,14 @@ def build_parser() -> argparse.ArgumentParser:
     apply_patch.add_argument("--allow-write", action="store_true", help="Grant workspace write capability")
     apply_patch.add_argument("--dry-run", action="store_true", help="Validate and preview without writing")
     apply_patch.add_argument("--json", action="store_true", help="Emit structured JSON")
+    context = subparsers.add_parser("context", help="Preview assembled deterministic context")
+    context.add_argument("prompt")
+    context.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
+    context.add_argument("--memory-file", type=Path, help="Approved memory JSONL")
+    context.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON")
+    context.add_argument("--build-index", action="store_true")
+    context.add_argument("--max-chars", type=int, default=4000)
+    context.add_argument("--json", action="store_true", help="Emit structured JSON")
     return parser
 
 
@@ -200,6 +208,25 @@ def main(argv: list[str] | None = None) -> int:
                 args.base,
             )
             print(json.dumps({**preview.__dict__, "fingerprint": preview.fingerprint()}, indent=2, sort_keys=True))
+            return 0
+        if args.command == "context":
+            if args.max_chars < 1:
+                raise ConfigurationError("--max-chars must be positive")
+            memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
+            repository_index = None
+            if args.index_file is not None:
+                repository_index = RepositoryIndex.load(args.index_file)
+            elif args.build_index:
+                repository_index = RepositoryIndex.build(Path(workspace))
+            packet = ContextAssembler(
+                memory_store=memory_store,
+                repository_index=repository_index,
+                max_chars=args.max_chars,
+            ).build(args.prompt, Path(workspace))
+            if args.json:
+                print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))
+            else:
+                print(packet.text)
             return 0
         if args.command == "trace":
             events = load_trace(Path(args.path), limit=args.limit)

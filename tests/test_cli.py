@@ -449,3 +449,37 @@ def test_cli_run_writes_redacted_jsonl_trace(tmp_path, capsys, workspace, monkey
     assert "task.failed" in text
     assert "sk-secret-value" not in text
     assert "[REDACTED]" in text
+
+
+def test_cli_context_preview_builds_memory_and_index_context(tmp_path, capsys) -> None:
+    from agi_coding_agent.memory import MemoryStore, new_memory
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.py").write_text("alpha = 1\n", encoding="utf-8")
+    memory = tmp_path / "memory.jsonl"
+    store = MemoryStore(memory)
+    store.add(new_memory("alpha guidance for tests", "repo:a.py", approved=True))
+    code = main(
+        [
+            "context",
+            "alpha guidance",
+            "--workspace",
+            str(workspace),
+            "--memory-file",
+            str(memory),
+            "--build-index",
+            "--json",
+        ]
+    )
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert "alpha guidance for tests" in payload["text"]
+    assert payload["memory_ids"]
+    assert payload["index_refs"] == ["a.py:1-1"]
+    assert payload["file_count"] == 1
+
+
+def test_cli_context_preview_without_sources(capsys, workspace) -> None:
+    assert main(["context", "anything", "--workspace", str(workspace)]) == 0
+    assert capsys.readouterr().out.strip() == ""
