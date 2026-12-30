@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 import uuid
@@ -53,21 +54,7 @@ class MemoryStore:
         self._lock = RLock()
 
     def add(self, record: MemoryRecord) -> None:
-        if not record.record_id or not record.source or len(record.content) > self.max_record_chars:
-            raise ValueError("memory record is invalid or too large")
-        if not 0.0 <= record.confidence <= 1.0:
-            raise ValueError("confidence must be between zero and one")
-        if record.expires_at is not None:
-            if not isinstance(record.expires_at, str) or not record.expires_at.strip():
-                raise ValueError("expires_at must be an ISO-8601 timestamp")
-            try:
-                _parse_time(record.expires_at)
-            except ValueError as exc:
-                raise ValueError("expires_at must be an ISO-8601 timestamp") from exc
-        try:
-            _parse_time(record.created_at)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("created_at must be an ISO-8601 timestamp") from exc
+        _validate_record(record, self.max_record_chars)
         with self._lock:
             records = list(self._read_all())
             if any(item.record_id == record.record_id for item in records):
@@ -115,19 +102,30 @@ class MemoryStore:
         if not self.path.is_file() or self.path.is_symlink():
             raise ValueError("memory path must be a regular file")
         with self.path.open(encoding="utf-8") as handle:
-            for line in handle:
+            for line_number, line in enumerate(handle, 1):
                 if not line.strip():
                     continue
                 try:
                     data = json.loads(line)
                 except json.JSONDecodeError as exc:
-                    raise ValueError("memory file contains invalid JSON") from exc
+                    raise ValueError(
+                        f"memory record at line {line_number} contains invalid JSON"
+                    ) from exc
                 if not isinstance(data, dict):
-                    raise TypeError("memory file must contain JSON objects")
+                    raise ValueError(  # noqa: TRY004 - persisted data uses one public error type
+                        f"memory record at line {line_number} is invalid"
+                    )
                 try:
-                    records.append(MemoryRecord(**data))
+                    record = MemoryRecord(**data)
                 except TypeError as exc:
-                    raise ValueError("memory record is invalid") from exc
+                    raise ValueError(f"memory record at line {line_number} is invalid") from exc
+                try:
+                    _validate_record(record, self.max_record_chars)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"memory record at line {line_number} is invalid: {exc}"
+                    ) from exc
+                records.append(record)
         return tuple(records)
 
 
@@ -146,3 +144,36 @@ def new_memory(content: str, source: str, *, approved: bool = False, confidence:
 def _parse_time(value: str) -> datetime:
     parsed = datetime.fromisoformat(value)
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def _validate_record(record: MemoryRecord, max_record_chars: int) -> None:
+    if (
+        not isinstance(record.record_id, str)
+        or not record.record_id.strip()
+        or not isinstance(record.content, str)
+        or len(record.content) > max_record_chars
+        or not isinstance(record.source, str)
+        or not record.source.strip()
+    ):
+        raise ValueError("record identity, content, or source is invalid")
+    if isinstance(record.confidence, bool) or not isinstance(record.confidence, (int, float)):
+        raise ValueError("confidence must be between zero and one")  # noqa: TRY004
+    try:
+        confidence = float(record.confidence)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("confidence must be between zero and one") from exc
+    if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+        raise ValueError("confidence must be between zero and one")
+    if not isinstance(record.approved, bool):
+        raise ValueError("approved must be a boolean")  # noqa: TRY004
+    try:
+        _parse_time(record.created_at)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("created_at must be an ISO-8601 timestamp") from exc
+    if record.expires_at is not None:
+        if not isinstance(record.expires_at, str) or not record.expires_at.strip():
+            raise ValueError("expires_at must be an ISO-8601 timestamp")
+        try:
+            _parse_time(record.expires_at)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("expires_at must be an ISO-8601 timestamp") from exc

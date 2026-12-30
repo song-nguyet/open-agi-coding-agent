@@ -702,6 +702,23 @@ def test_cli_checkpoint_create_diff_patch_restore(tmp_path, capsys) -> None:
     assert "error:" in capsys.readouterr().err
 
 
+def test_cli_checkpoint_list_skips_invalid_snapshots(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    store = tmp_path / "cp"
+    assert main(["checkpoint", "create", "--workspace", str(workspace), "--store", str(store)]) == 0
+    capsys.readouterr()
+    broken = store / "broken"
+    broken.mkdir()
+    (broken / "manifest.json").write_text("{not json", encoding="utf-8")
+    assert main(["checkpoint", "list", "--workspace", str(workspace), "--store", str(store), "--json"]) == 0
+    output = capsys.readouterr()
+    payload = json.loads(output.out)
+    assert len(payload) == 1
+    assert "skipping invalid checkpoint broken" in output.err
+
+
 def test_cli_checkpoint_list_reports_saved_snapshots(tmp_path, capsys) -> None:
     workspace = tmp_path / "ws"
     workspace.mkdir()

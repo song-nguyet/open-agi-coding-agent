@@ -181,13 +181,11 @@ class VerifiedCodingRunner:
                 )
                 agent_status = "completed"
                 error: str | None = None
+                checks = self._run_checks()
+                passed = all(check.passed for check in checks)
             except Exception as exc:  # noqa: BLE001 - record stable per-attempt failure code
                 agent_status = "failed"
                 error = type(exc).__name__
-            if agent_status == "completed":
-                checks = self._run_checks()
-                passed = all(check.passed for check in checks)
-            else:
                 checks = ()
                 passed = False
             attempts.append(AttemptRecord(attempt, agent_status, passed, checks, error))

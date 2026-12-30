@@ -76,9 +76,13 @@ gh workflow run release.yml --ref main \
 ```
 
 The `verify` job runs lint, strict type checks, tests, CLI smoke, the offline
-planning benchmark, reproducible double-build, and manifest verification on the
-exact `source_commit`. The `sign` job signs the wheel, sdist, `SHA256SUMS`, and
-manifest with Sigstore, producing `.sigstore.json` bundles.
+planning benchmark, the execution grading smoke suite, reproducible double-build,
+and manifest verification on the exact `source_commit`. The checkout uses full
+history so the publish job can prove that the approval ref descends from that
+source commit. The `sign` job signs the wheel, sdist, `SHA256SUMS`, and manifest
+with Sigstore using a pinned action revision, producing `.sigstore.json` bundles.
+The signing step's OIDC identity is recorded by Sigstore; publishing still
+requires the protected `release` environment approval.
 
 Inspect the `dist-signed` artifact. Verify checksums and signatures locally
 where desired:

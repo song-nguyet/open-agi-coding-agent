@@ -273,7 +273,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "checkpoint":
             cp = WorkspaceCheckpoint(args.workspace, args.store)
             if args.checkpoint_command == "list":
-                checkpoints = cp.list()
+                invalid: list[tuple[str, str]] = []
+                checkpoints = cp.list(
+                    on_invalid=lambda checkpoint_id, error: invalid.append(
+                        (checkpoint_id, str(error))
+                    )
+                )
+                for checkpoint_id, error in invalid:
+                    print(
+                        f"warning: skipping invalid checkpoint {checkpoint_id}: {error}",
+                        file=sys.stderr,
+                    )
                 list_payload = [
                     {
                         "checkpoint_id": item.checkpoint_id,

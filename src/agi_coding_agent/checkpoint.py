@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -109,11 +110,15 @@ class WorkspaceCheckpoint:
         if not checkpoint_id or any(char not in _ID_PATTERN for char in checkpoint_id):
             raise CheckpointError("invalid checkpoint id")
         manifest_path = self.store_dir / checkpoint_id / "manifest.json"
-        if not manifest_path.is_file():
-            raise CheckpointError("checkpoint does not exist")
         try:
+            if manifest_path.is_symlink():
+                raise CheckpointError("checkpoint manifest must be a regular file")
+            if not manifest_path.is_file():
+                raise CheckpointError("checkpoint does not exist")
             payload = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except CheckpointError:
+            raise
+        except (OSError, ValueError, RecursionError) as exc:
             raise CheckpointError("checkpoint manifest is invalid") from exc
         if not isinstance(payload, dict) or payload.get("schema_version") != 1:
             raise CheckpointError("checkpoint manifest is invalid")
@@ -128,32 +133,54 @@ class WorkspaceCheckpoint:
             if (
                 not isinstance(path, str)
                 or not path
-                or path.startswith("/")
-                or ".." in Path(path).parts
+                or "\x00" in path
+                or not Path(path).parts
+                or Path(path).is_absolute()
+                or Path(path).as_posix() != path
+                or any(part == ".." or part in IGNORED_DIRS for part in Path(path).parts)
+                or path in entries
                 or not isinstance(sha, str)
                 or len(sha) != 64
+                or any(char not in _ID_PATTERN for char in sha)
                 or not isinstance(size, int)
                 or isinstance(size, bool)
                 or size < 0
             ):
                 raise CheckpointError("checkpoint manifest is invalid")
             entries[path] = _Entry(path, sha, size)
+        if any(parent.as_posix() in entries for path in entries for parent in Path(path).parents):
+            raise CheckpointError("checkpoint manifest has conflicting paths")
         return entries
 
-    def list(self) -> tuple[Checkpoint, ...]:
-        """List valid checkpoint manifests in deterministic id order."""
-        if not self.store_dir.exists():
-            return ()
-        if not self.store_dir.is_dir() or self.store_dir.is_symlink():
-            raise CheckpointError("checkpoint store must be a regular directory")
+    def list(
+        self, *, on_invalid: Callable[[str, CheckpointError], None] | None = None
+    ) -> tuple[Checkpoint, ...]:
+        """List valid manifests by id, optionally reporting skipped manifests."""
+        try:
+            if not self.store_dir.exists():
+                return ()
+            if not self.store_dir.is_dir() or self.store_dir.is_symlink():
+                raise CheckpointError("checkpoint store must be a regular directory")
+            directories = sorted(self.store_dir.iterdir(), key=lambda item: item.name)
+        except OSError as exc:
+            raise CheckpointError("checkpoint store could not be read") from exc
         checkpoints: list[Checkpoint] = []
-        for directory in sorted(self.store_dir.iterdir(), key=lambda item: item.name):
-            if not directory.is_dir() or directory.is_symlink():
+        for directory in directories:
+            try:
+                if directory.is_symlink() or not directory.is_dir():
+                    continue
+                manifest = directory / "manifest.json"
+                if not manifest.is_symlink() and not manifest.exists():
+                    continue
+                entries = self._load(directory.name)
+            except CheckpointError as exc:
+                if on_invalid is not None:
+                    on_invalid(directory.name, exc)
                 continue
-            manifest = directory / "manifest.json"
-            if not manifest.is_file():
+            except OSError:
+                if on_invalid is not None:
+                    on_invalid(directory.name, CheckpointError("checkpoint could not be read"))
                 continue
-            entries = self._load(directory.name)
             checkpoints.append(
                 Checkpoint(
                     directory.name,
@@ -215,22 +242,38 @@ class WorkspaceCheckpoint:
         keep = max(0, max_chars - len(marker))
         return text[:keep] + marker[: max_chars - keep]
 
-    def restore(self, checkpoint_id: str) -> None:
-        saved = self._load(checkpoint_id)
+    def _read_saved_files(self, checkpoint_id: str, entries: dict[str, _Entry]) -> dict[str, bytes]:
         files_dir = self.store_dir / checkpoint_id / "files"
+        if files_dir.is_symlink() or not files_dir.is_dir():
+            raise CheckpointError("checkpoint data is missing")
+        saved: dict[str, bytes] = {}
+        total = 0
+        for relative, entry in entries.items():
+            source = files_dir / relative
+            if source.is_symlink() or not source.is_file():
+                raise CheckpointError("checkpoint data is missing")
+            try:
+                data = source.read_bytes()
+            except OSError as exc:
+                raise CheckpointError("checkpoint data is missing") from exc
+            if len(data) != entry.size or hashlib.sha256(data).hexdigest() != entry.sha256:
+                raise CheckpointError("checkpoint data is corrupted")
+            total += len(data)
+            if total > self.max_total_bytes:
+                raise CheckpointError("checkpoint data exceeds size limit")
+            saved[relative] = data
+        return saved
+
+    def restore(self, checkpoint_id: str) -> None:
+        entries = self._load(checkpoint_id)
+        saved_files = self._read_saved_files(checkpoint_id, entries)
         for cache in sorted(self.workspace.rglob("*")):
             if cache.is_dir() and cache.name in CACHE_DIRS and not cache.is_symlink():
                 shutil.rmtree(cache)
         for relative, path in self._iter_current():
-            if relative not in saved:
+            if relative not in entries:
                 path.unlink()
-        for relative, entry in saved.items():
-            source = files_dir / relative
-            if not source.is_file():
-                raise CheckpointError("checkpoint data is missing")
-            data = source.read_bytes()
-            if hashlib.sha256(data).hexdigest() != entry.sha256:
-                raise CheckpointError("checkpoint data is corrupted")
+        for relative, data in saved_files.items():
             target = self.workspace / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             if target.is_symlink():

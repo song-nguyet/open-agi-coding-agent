@@ -44,6 +44,51 @@ def test_memory_validates_expiry_and_rejects_corrupt_records(tmp_path: Path) -> 
         store.approved()
 
 
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        [],
+        {"approved": "false"},
+        {"confidence": True},
+        {"confidence": 10**400},
+        {"content": None},
+        {"created_at": "not-a-date"},
+        {"expires_at": 123},
+        {"expires_at": "not-a-date"},
+        {"record_id": 1},
+        {"source": ""},
+    ],
+)
+def test_memory_rejects_invalid_saved_records(tmp_path: Path, invalid: object) -> None:
+    path = tmp_path / "memory.jsonl"
+    record = {
+        "record_id": "note",
+        "content": "use pytest",
+        "source": "repo:README",
+        "confidence": 0.5,
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "approved": True,
+    }
+    entry = {**record, **invalid} if isinstance(invalid, dict) else invalid
+    path.write_text("\n" + json.dumps(entry) + "\n", encoding="utf-8")
+
+    store = MemoryStore(path)
+    with pytest.raises(ValueError, match="line 2"):
+        store.records()
+    with pytest.raises(ValueError, match="line 2"):
+        store.approved()
+
+
+def test_memory_rejects_nonboolean_approval_before_writing(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    path = tmp_path / "memory.jsonl"
+    invalid = replace(new_memory("use pytest", "caller"), approved="false")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        MemoryStore(path).add(invalid)
+    assert not path.exists()
+
+
 def test_memory_rejects_oversized_or_duplicate_records(tmp_path: Path) -> None:
     store = MemoryStore(tmp_path / "mem.jsonl", max_record_chars=8)
     record = new_memory("too long string", "caller", approved=True)

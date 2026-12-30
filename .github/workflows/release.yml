@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_commit || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -46,6 +47,8 @@ jobs:
           python -m agi_coding_agent draft-preview owner/repo 1 "Release smoke" agent/release --body "offline"
       - name: Planning benchmark
         run: python scripts/run_benchmark.py --suite evals/benchmark50 --no-timing --fail-on-failure --output build/benchmark-report.json
+      - name: Execution grading smoke test
+        run: python scripts/run_execution_smoke.py --fail-on-failure --output build/execution-smoke-report.json
       - name: Reproducible build
         run: python scripts/build_release.py --output-dir build/dist
       - name: Verify release artifacts
@@ -67,7 +70,7 @@ jobs:
         with:
           name: dist-unsigned
           path: dist
-      - uses: sigstore/gh-action-sigstore-python@v3.4.0
+      - uses: sigstore/gh-action-sigstore-python@5b79a39c381910c090341a2c9b0bf022c8b387e1 # v3.4.0
         with:
           inputs: |
             ./dist/*.whl
