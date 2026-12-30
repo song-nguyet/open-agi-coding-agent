@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .checkpoint import WorkspaceCheckpoint
-from .execution import ExecutionTask, SandboxFactory, Solver, agent_solver
+from .execution import ExecutionTask, SandboxFactory, Solver, SolverMetrics, agent_solver
 from .policy import Policy
 from .provider import ModelProvider
+from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxedWorkspaceTools, SandboxResult
 from .tracing import JsonlTraceSink, redact
 
@@ -52,6 +53,9 @@ class AttemptRecord:
     verification_passed: bool
     checks: tuple[VerificationCheck, ...]
     error: str | None = None
+    steps: int = 0
+    tokens_used: int = 0
+    cost_usd: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -61,6 +65,9 @@ class VerifiedRunResult:
     attempts: tuple[AttemptRecord, ...]
     final_response: str
     restored: bool
+    steps: int = 0
+    tokens_used: int = 0
+    cost_usd: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -93,9 +100,19 @@ class VerifiedCodingRunner:
         solver_factory: Callable[..., Solver] = agent_solver,
         context_provider: Callable[[str], str] | None = None,
         trace_path: Path | None = None,
+        pricing: Pricing | None = None,
+        max_cost_usd: float | None = None,
+        max_context_chars: int | None = None,
     ) -> None:
         if max_attempts < 1:
             raise VerifiedRunError("max_attempts must be positive")
+        if max_cost_usd is not None:
+            if pricing is None:
+                raise VerifiedRunError("pricing is required when max_cost_usd is configured")
+            if max_cost_usd <= 0:
+                raise VerifiedRunError("max_cost_usd must be positive")
+        if max_context_chars is not None and max_context_chars < 1:
+            raise VerifiedRunError("max_context_chars must be positive")
         commands = tuple(verify_commands)
         if not commands:
             raise VerifiedRunError("verify_commands must not be empty")
@@ -120,6 +137,9 @@ class VerifiedCodingRunner:
         self.solver_factory = solver_factory
         self.context_provider = context_provider
         self.trace_sink = JsonlTraceSink(trace_path) if trace_path is not None else None
+        self.pricing = pricing
+        self.max_cost_usd = max_cost_usd
+        self.max_context_chars = max_context_chars
 
     def _run_checks(self) -> tuple[VerificationCheck, ...]:
         tools = SandboxedWorkspaceTools(
@@ -157,6 +177,12 @@ class VerifiedCodingRunner:
         }
         if self.trace_sink is not None:
             solver_kwargs["sink"] = self.trace_sink
+        if self.pricing is not None:
+            solver_kwargs["pricing"] = self.pricing
+        if self.max_cost_usd is not None:
+            solver_kwargs["max_cost_usd"] = self.max_cost_usd
+        if self.max_context_chars is not None:
+            solver_kwargs["max_context_chars"] = self.max_context_chars
         solver = self.solver_factory(self.provider, **solver_kwargs)
         base_prompt = prompt
         if self.context_provider is not None:
@@ -174,11 +200,16 @@ class VerifiedCodingRunner:
                     f"{base_prompt}\n\nPrevious attempt failed verification. "
                     f"Fix the following issues and try again:\n{feedback}"
                 )
+            metrics = SolverMetrics()
             try:
-                solver(
+                outcome = solver(
                     ExecutionTask(f"verified-{attempt}", text, self.workspace, ()),
                     self.workspace,
                 )
+                if outcome is not None:
+                    if not isinstance(outcome, SolverMetrics):
+                        raise TypeError("solver must return SolverMetrics or None")
+                    metrics = outcome
                 agent_status = "completed"
                 error: str | None = None
                 checks = self._run_checks()
@@ -188,10 +219,28 @@ class VerifiedCodingRunner:
                 error = type(exc).__name__
                 checks = ()
                 passed = False
-            attempts.append(AttemptRecord(attempt, agent_status, passed, checks, error))
+            attempts.append(
+                AttemptRecord(
+                    attempt,
+                    agent_status,
+                    passed,
+                    checks,
+                    error,
+                    metrics.steps,
+                    metrics.tokens_used,
+                    metrics.cost_usd,
+                )
+            )
             if passed:
                 return VerifiedRunResult(
-                    1, "passed", tuple(attempts), "verification passed", False
+                    1,
+                    "passed",
+                    tuple(attempts),
+                    "verification passed",
+                    False,
+                    sum(item.steps for item in attempts),
+                    sum(item.tokens_used for item in attempts),
+                    sum(item.cost_usd for item in attempts),
                 )
             failures = [check for check in checks if not check.passed]
             if failures:
@@ -208,4 +257,13 @@ class VerifiedCodingRunner:
         if self.restore_on_failure:
             self.checkpoints.restore(initial.checkpoint_id)
             restored = True
-        return VerifiedRunResult(1, "failed", tuple(attempts), "", restored)
+        return VerifiedRunResult(
+            1,
+            "failed",
+            tuple(attempts),
+            "",
+            restored,
+            sum(item.steps for item in attempts),
+            sum(item.tokens_used for item in attempts),
+            sum(item.cost_usd for item in attempts),
+        )

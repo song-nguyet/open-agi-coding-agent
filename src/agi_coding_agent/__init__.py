@@ -86,7 +86,7 @@ from .research import ExperimentResult, ExperimentRunner, Strategy
 from .reviewer import DiffReviewer, ReviewDecision, ReviewerError
 from .roles import ProviderRoleRunner, RoleRunnerError
 from .routing import FallbackProvider, RetryProvider, RoutingProvider
-from .runtime import BoundedRuntime, Pricing, RuntimeConfig
+from .runtime import BoundedRuntime, Pricing, RuntimeConfig, resolve_pricing
 from .sandbox import (
     DockerSandbox,
     SandboxConfig,
@@ -252,6 +252,7 @@ __all__ = [
     "promotion_fingerprint",
     "records_from_execution_report",
     "render_comparison",
+    "resolve_pricing",
     "submit_approved_draft",
     "workspace_registry",
 ]

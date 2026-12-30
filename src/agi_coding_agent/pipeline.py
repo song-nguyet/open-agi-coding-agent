@@ -13,6 +13,7 @@ from .github_draft import DraftPreview, IssueInput, preview_from_issue
 from .policy import Policy
 from .provider import ModelProvider
 from .reviewer import DiffReviewer, ReviewDecision
+from .runtime import Pricing
 from .verified_runner import VerifiedCodingRunner, VerifiedRunResult, VerifyCommand
 
 MAX_PATCH_IN_BODY = 4_000
@@ -81,6 +82,9 @@ class DraftFixPipeline:
         context_provider: Callable[[str], str] | None = None,
         reviewer: DiffReviewer | None = None,
         trace_path: Path | None = None,
+        pricing: Pricing | None = None,
+        max_cost_usd: float | None = None,
+        max_context_chars: int | None = None,
     ) -> None:
         self.issue = issue
         self.reviewer = reviewer
@@ -100,6 +104,9 @@ class DraftFixPipeline:
             sandbox_factory=sandbox_factory,
             context_provider=context_provider,
             trace_path=trace_path,
+            pricing=pricing,
+            max_cost_usd=max_cost_usd,
+            max_context_chars=max_context_chars,
         )
 
     def run(self) -> FixPipelineResult:

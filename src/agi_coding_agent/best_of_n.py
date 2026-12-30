@@ -11,6 +11,7 @@ from typing import Any, Literal
 from .execution import SandboxFactory
 from .policy import Policy
 from .provider import ModelProvider
+from .runtime import Pricing
 from .verified_runner import (
     VerificationCheck,
     VerifiedCodingRunner,
@@ -69,6 +70,9 @@ class BestOfNRunner:
         sandbox_factory: SandboxFactory | None = None,
         context_provider: Callable[[str], str] | None = None,
         trace_path: Path | None = None,
+        pricing: Pricing | None = None,
+        max_cost_usd: float | None = None,
+        max_context_chars: int | None = None,
     ) -> None:
         if samples < 1 or samples > 50:
             raise BestOfNError("samples must be between 1 and 50")
@@ -91,6 +95,9 @@ class BestOfNRunner:
                 sandbox_factory=sandbox_factory,
                 context_provider=context_provider,
                 trace_path=trace_path,
+                pricing=pricing,
+                max_cost_usd=max_cost_usd,
+                max_context_chars=max_context_chars,
             )
         except VerifiedRunError as exc:
             raise BestOfNError(str(exc)) from exc

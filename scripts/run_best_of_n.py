@@ -13,6 +13,8 @@ from agi_coding_agent.index import RepositoryIndex
 from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
+from agi_coding_agent.runtime import resolve_pricing
+from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.verified_runner import VerifyCommand
 
@@ -34,6 +36,10 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("build/best-of-n-result.json"))
     parser.add_argument("--trace", type=Path, default=None)
     parser.add_argument("--sandbox-image", default="python:3.11-slim")
+    parser.add_argument("--max-context-chars", type=int, default=None)
+    parser.add_argument("--max-cost-usd", type=float, default=None)
+    parser.add_argument("--price-input-per-million", type=float, default=None)
+    parser.add_argument("--price-output-per-million", type=float, default=None)
     parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
     parser.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory for context")
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
@@ -42,6 +48,14 @@ def main() -> int:
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
     policy = Policy(allow_write=True, allow_shell=True)
+    try:
+        pricing, max_cost_usd = resolve_pricing(
+            args.price_input_per_million,
+            args.price_output_per_million,
+            args.max_cost_usd,
+        )
+    except ValueError as exc:
+        raise SystemExit(f"error: {exc}") from exc
     context_provider = None
     memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
     skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
@@ -72,6 +86,11 @@ def main() -> int:
                 samples=args.samples,
                 max_steps=args.max_steps,
                 context_provider=context_provider,
+                trace_path=args.trace,
+                sandbox_factory=docker_sandbox_factory(args.sandbox_image),
+                pricing=pricing,
+                max_cost_usd=max_cost_usd,
+                max_context_chars=args.max_context_chars,
             )
             result = runner.run(args.prompt)
         except (BestOfNError, ValueError) as exc:

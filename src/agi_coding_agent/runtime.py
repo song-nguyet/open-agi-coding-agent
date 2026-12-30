@@ -290,3 +290,28 @@ def result_to_dict(result: RuntimeResult) -> dict[str, Any]:
         "cost_usd": result.state.cost_usd,
         "events": [event.to_dict() for event in result.state.events],
     }
+
+
+def resolve_pricing(
+    input_per_million: float | None,
+    output_per_million: float | None,
+    max_cost_usd: float | None,
+) -> tuple[Pricing | None, float | None]:
+    if (input_per_million is None) != (output_per_million is None):
+        raise ValueError("both price input and output per million are required")
+    pricing = (
+        Pricing(input_per_million, output_per_million)
+        if input_per_million is not None and output_per_million is not None
+        else None
+    )
+    if max_cost_usd is not None:
+        if (
+            isinstance(max_cost_usd, bool)
+            or not isinstance(max_cost_usd, (int, float))
+            or not math.isfinite(float(max_cost_usd))
+            or max_cost_usd <= 0
+        ):
+            raise ValueError("max_cost_usd must be a positive finite number")
+        if pricing is None:
+            raise ValueError("price input/output per million are required when --max-cost-usd is set")
+    return pricing, max_cost_usd

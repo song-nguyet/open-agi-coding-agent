@@ -76,6 +76,7 @@
 - Added CLI `checkpoint create/list/diff/patch/restore` subcommands.
 - Added validated execution report loading, deterministic baseline comparisons, and CLI `compare-reports`.
 - Added `docker_sandbox_factory`, `--sandbox-image` script flags, and `Dockerfile.sandbox` verification image.
+- Captured solver step/token/cost metrics in verified-runner attempts/results and propagated pricing/context budgets through runners and scripts.
 
 ## 0.1.0-dev0
 

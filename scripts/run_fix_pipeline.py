@@ -15,6 +15,7 @@ from agi_coding_agent.pipeline import DraftFixPipeline
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.reviewer import DiffReviewer
+from agi_coding_agent.runtime import resolve_pricing
 from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.verified_runner import VerifyCommand
@@ -47,6 +48,10 @@ def main() -> int:
     parser.add_argument("--review-model", default=None)
     parser.add_argument("--trace", type=Path, default=None)
     parser.add_argument("--sandbox-image", default="python:3.11-slim")
+    parser.add_argument("--max-context-chars", type=int, default=None)
+    parser.add_argument("--max-cost-usd", type=float, default=None)
+    parser.add_argument("--price-input-per-million", type=float, default=None)
+    parser.add_argument("--price-output-per-million", type=float, default=None)
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
@@ -76,6 +81,14 @@ def main() -> int:
         if args.review_model:
             review_env["AGI_MODEL_NAME"] = args.review_model
         reviewer = DiffReviewer(create_provider_from_env(args.review_provider, review_env))
+    try:
+        pricing, max_cost_usd = resolve_pricing(
+            args.price_input_per_million,
+            args.price_output_per_million,
+            args.max_cost_usd,
+        )
+    except ValueError as exc:
+        raise SystemExit(f"error: {exc}") from exc
     with tempfile.TemporaryDirectory(prefix="agi-pipeline-checkpoints-") as temporary:
         try:
             pipeline = DraftFixPipeline(
@@ -92,6 +105,9 @@ def main() -> int:
                 reviewer=reviewer,
                 trace_path=args.trace,
                 sandbox_factory=docker_sandbox_factory(args.sandbox_image),
+                pricing=pricing,
+                max_cost_usd=max_cost_usd,
+                max_context_chars=args.max_context_chars,
             )
             result = pipeline.run()
         except ValueError as exc:
