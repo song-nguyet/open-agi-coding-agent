@@ -79,6 +79,34 @@ def test_retry_provider_supports_structured_conversations() -> None:
     assert provider.calls == 2
 
 
+def test_retry_provider_forwards_advertised_tools(tmp_path) -> None:
+    from agi_coding_agent.coding_tools import advertise_tool_specs, workspace_registry
+    from agi_coding_agent.tools import WorkspaceTools
+
+    class ToolAwareProvider(FlakyProvider):
+        def __init__(self) -> None:
+            super().__init__(0)
+            self.tools: tuple[object, ...] = ()
+
+    inner = ToolAwareProvider()
+    retry = RetryProvider(inner, max_attempts=2, base_delay_seconds=0.0, sleep=lambda d: None)
+    advertise_tool_specs(retry, workspace_registry(WorkspaceTools(tmp_path)))
+    assert [spec.name for spec in inner.tools] == [
+        "read_file",
+        "write_file",
+        "search_files",
+        "replace_in_file",
+        "run_shell",
+    ]
+    assert [spec.name for spec in retry.tools] == [
+        "read_file",
+        "write_file",
+        "search_files",
+        "replace_in_file",
+        "run_shell",
+    ]
+
+
 def test_retry_provider_validation() -> None:
     provider = FlakyProvider(0)
     with pytest.raises(ValueError):

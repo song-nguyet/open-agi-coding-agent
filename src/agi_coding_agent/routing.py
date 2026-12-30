@@ -133,6 +133,18 @@ class RetryProvider:
         self.max_delay_seconds = max_delay_seconds
         self.sleep = sleep
 
+    @property
+    def tools(self) -> tuple[object, ...]:
+        return tuple(getattr(self.provider, "tools", ()))
+
+    @tools.setter
+    def tools(self, value: tuple[object, ...]) -> None:
+        if hasattr(self.provider, "tools"):
+            try:
+                self.provider.tools = value
+            except (AttributeError, TypeError):
+                return
+
     def _delay(self, attempt: int) -> float:
         return float(min(self.max_delay_seconds, self.base_delay_seconds * (2 ** (attempt - 1))))
 
