@@ -49,9 +49,15 @@ class MemorySink:
 class JsonlTraceSink:
     def __init__(self, path: Path) -> None:
         self.path = path
+        if self.path.is_symlink():
+            raise TraceError("trace path must not be a symlink")
+        if self.path.exists() and not self.path.is_file():
+            raise TraceError("trace path must be a regular file")
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def emit(self, event: Event) -> None:
+        if self.path.is_symlink():
+            raise TraceError("trace path must not be a symlink")
         safe = _safe_event(event)
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(safe.to_dict(), sort_keys=True) + "\n")

@@ -58,6 +58,7 @@
 - Hardened Docker sandbox commands with `--cap-drop ALL` and `no-new-privileges`.
 - Added CLI `review --title` support and inferred changed-file status/paths from unified diffs for the diff reviewer.
 - Fixed `RetryProvider` to forward advertised tool schemas to its wrapped provider.
+- Rejected symlink targets in `JsonlTraceSink` to prevent trace writes escaping through symlinks.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.

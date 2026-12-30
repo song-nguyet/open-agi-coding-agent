@@ -1,3 +1,5 @@
+import pytest
+
 from agi_coding_agent.models import Event
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.registry import ToolCall, ToolRegistry, ToolSpec
@@ -53,6 +55,18 @@ def test_trace_viewer_reads_jsonl_and_redacts(tmp_path, capsys) -> None:
     payload = json.loads(capsys.readouterr().out)
     assert payload[0]["event_type"] == "provider.completed"
     assert "secret" not in json.dumps(payload)
+
+
+def test_jsonl_trace_sink_rejects_symlink_target(tmp_path) -> None:
+    from agi_coding_agent.tracing import JsonlTraceSink, TraceError
+
+    target = tmp_path / "target.jsonl"
+    target.write_text("", encoding="utf-8")
+    link = tmp_path / "trace.jsonl"
+    link.symlink_to(target)
+    with pytest.raises(TraceError):
+        JsonlTraceSink(link)
+    assert target.read_text(encoding="utf-8") == ""
 
 
 def test_trace_viewer_rejects_malformed_or_oversized_logs(tmp_path, capsys) -> None:
