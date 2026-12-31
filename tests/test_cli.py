@@ -918,3 +918,27 @@ def test_cli_allow_command_extends_shell_allowlist(capsys, workspace, monkeypatc
     capsys.readouterr()
     assert main(base_args + ["--allow-command", "bad/command", "--json"]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_context_includes_symbols(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "calc.py").write_text(
+        "def helper_add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8"
+    )
+    assert (
+        main(
+            [
+                "context",
+                "helper_add",
+                "--workspace",
+                str(workspace),
+                "--symbols",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["symbol_refs"] == ["calc.py:1:helper_add"]
+    assert "Relevant symbols:" in payload["text"]

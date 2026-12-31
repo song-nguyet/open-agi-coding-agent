@@ -10,6 +10,7 @@ from typing import Any
 from .index import RepositoryIndex
 from .memory import MemoryStore
 from .skills import SkillCatalog, SkillManifest
+from .symbols import SymbolIndex
 from .tracing import redact
 
 _TOKEN_PATTERN = re.compile(r"[^\W_]+", re.UNICODE)
@@ -28,6 +29,7 @@ class ContextPacket:
     file_count: int
     truncated: bool
     index_refs: tuple[str, ...] = ()
+    symbol_refs: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -37,6 +39,7 @@ class ContextPacket:
             "file_count": self.file_count,
             "truncated": self.truncated,
             "index_refs": list(self.index_refs),
+            "symbol_refs": list(self.symbol_refs),
         }
 
 
@@ -70,23 +73,27 @@ class ContextAssembler:
         memory_store: MemoryStore | None = None,
         skill_catalog: SkillCatalog | None = None,
         repository_index: RepositoryIndex | None = None,
+        symbol_index: SymbolIndex | None = None,
         *,
         max_chars: int = 4000,
         max_memory: int = 8,
         max_skills: int = 5,
         max_files: int = 100,
         max_snippets: int = 5,
+        max_symbols: int = 5,
     ) -> None:
-        if max_chars < 1 or min(max_memory, max_skills, max_files, max_snippets) < 0:
+        if max_chars < 1 or min(max_memory, max_skills, max_files, max_snippets, max_symbols) < 0:
             raise ValueError("context limits must be non-negative and max_chars positive")
         self.memory_store = memory_store
         self.skill_catalog = skill_catalog
         self.repository_index = repository_index
+        self.symbol_index = symbol_index
         self.max_chars = max_chars
         self.max_memory = max_memory
         self.max_skills = max_skills
         self.max_files = max_files
         self.max_snippets = max_snippets
+        self.max_symbols = max_symbols
 
     def build(self, prompt: str, workspace: Path | None = None) -> ContextPacket:
         keywords = _keywords(prompt)
@@ -145,6 +152,33 @@ class ContextAssembler:
                     f"{redact(snippet.excerpt, 500)}"
                 )
 
+        symbol_refs: list[str] = []
+        symbol_lines: list[str] = []
+        if self.symbol_index is not None and self.max_symbols > 0 and prompt.strip():
+            seen_symbols: set[tuple[str, int, str]] = set()
+            ordered_tokens: list[str] = []
+            for match in _TOKEN_PATTERN.finditer(prompt):
+                token = match.group(0)
+                if len(token) >= 2 and token not in ordered_tokens:
+                    ordered_tokens.append(token)
+            for token in ordered_tokens:
+                if len(symbol_refs) >= self.max_symbols:
+                    break
+                for symbol in self.symbol_index.search(
+                    token, max_results=self.max_symbols - len(symbol_refs)
+                ):
+                    key = (symbol.path, symbol.line, symbol.qualified_name)
+                    if key in seen_symbols:
+                        continue
+                    seen_symbols.add(key)
+                    symbol_refs.append(f"{symbol.path}:{symbol.line}:{symbol.qualified_name}")
+                    symbol_lines.append(
+                        f"- {symbol.path}:{symbol.line}-{symbol.end_line} {symbol.kind} "
+                        f"{symbol.qualified_name} {symbol.signature}"
+                    )
+                    if len(symbol_refs) >= self.max_symbols:
+                        break
+
         sections: list[str] = []
         if memory_lines:
             sections.append("Approved memory:\n" + "\n".join(memory_lines))
@@ -152,6 +186,8 @@ class ContextAssembler:
             sections.append("Skills:\n" + "\n".join(skill_lines))
         if snippet_lines:
             sections.append("Relevant code:\n" + "\n".join(snippet_lines))
+        if symbol_lines:
+            sections.append("Relevant symbols:\n" + "\n".join(symbol_lines))
         if files:
             sections.append("Workspace files:\n" + ", ".join(files))
         if not sections:
@@ -168,4 +204,5 @@ class ContextAssembler:
             len(files),
             truncated,
             tuple(index_refs),
+            tuple(symbol_refs),
         )

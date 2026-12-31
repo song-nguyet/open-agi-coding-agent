@@ -140,3 +140,20 @@ def test_verified_runner_injects_context_provider_into_prompt(tmp_path: Path) ->
     assert prompts
     assert "Repository context:" in prompts[0]
     assert "Memory for Fix lint: use ruff" in prompts[0]
+
+
+def test_context_assembler_includes_relevant_symbols(tmp_path: Path) -> None:
+    from agi_coding_agent.symbols import SymbolIndex
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "calc.py").write_text(
+        "def helper_add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8"
+    )
+    index = SymbolIndex.build(workspace)
+    packet = ContextAssembler(symbol_index=index, max_symbols=1).build(
+        "helper_add should work", workspace
+    )
+    assert packet.symbol_refs == ("calc.py:1:helper_add",)
+    assert "Relevant symbols:" in packet.text
+    assert "def helper_add(a: int, b: int) -> int" in packet.text

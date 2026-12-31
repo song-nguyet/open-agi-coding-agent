@@ -68,6 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     run.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     run.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory")
+    run.add_argument("--symbols", action="store_true", help="Include relevant Python symbols in context")
     run.add_argument("--max-context-chars", type=int, default=None)
     run.add_argument("--max-cost-usd", type=float, default=None)
     run.add_argument("--price-input-per-million", type=float, default=None)
@@ -106,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON")
     context.add_argument("--build-index", action="store_true")
     context.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory")
+    context.add_argument("--symbols", action="store_true", help="Include relevant Python symbols in context")
     context.add_argument("--max-chars", type=int, default=4000)
     context.add_argument("--json", action="store_true", help="Emit structured JSON")
     skills = subparsers.add_parser("skills", help="List validated skill manifests from a catalog directory")
@@ -262,11 +264,18 @@ def main(argv: list[str] | None = None) -> int:
             elif args.build_index:
                 repository_index = RepositoryIndex.build(Path(workspace))
             skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
-            if memory_store is not None or repository_index is not None or skill_catalog is not None:
+            symbol_index = SymbolIndex.build(Path(workspace)) if args.symbols else None
+            if (
+                memory_store is not None
+                or repository_index is not None
+                or skill_catalog is not None
+                or symbol_index is not None
+            ):
                 packet = ContextAssembler(
                     memory_store=memory_store,
                     skill_catalog=skill_catalog,
                     repository_index=repository_index,
+                    symbol_index=symbol_index,
                 ).build(args.prompt, Path(workspace))
                 if packet.text:
                     prompt = f"{args.prompt}\n\n{packet.text}"
@@ -316,10 +325,12 @@ def main(argv: list[str] | None = None) -> int:
             elif args.build_index:
                 repository_index = RepositoryIndex.build(Path(workspace))
             skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
+            symbol_index = SymbolIndex.build(Path(workspace)) if args.symbols else None
             packet = ContextAssembler(
                 memory_store=memory_store,
                 skill_catalog=skill_catalog,
                 repository_index=repository_index,
+                symbol_index=symbol_index,
                 max_chars=args.max_chars,
             ).build(args.prompt, Path(workspace))
             if args.json:
