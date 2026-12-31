@@ -196,6 +196,17 @@ def test_reviewer_reports_input_output_and_cost_metrics(tmp_path: Path) -> None:
     assert decision.cost_usd == 0.0
     assert decision.to_dict()["input_tokens"] == 10
 
+    from agi_coding_agent.runtime import Pricing
+
+    priced = DiffReviewer(
+        ReviewProvider(),
+        pricing=Pricing(input_per_million=1.0, output_per_million=2.0),
+    )
+    priced_decision = priced.review(
+        "Fix", "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\n", ()
+    )
+    assert priced_decision.cost_usd == pytest.approx(0.00002)
+
 
 def test_pipeline_validates_refs_before_running(tmp_path: Path) -> None:
     ws = _setup(tmp_path)

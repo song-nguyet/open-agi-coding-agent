@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from .models import Task
 from .provider import ModelProvider
-from .runtime import BoundedRuntime, RuntimeConfig
+from .runtime import BoundedRuntime, Pricing, RuntimeConfig
 from .tracing import redact
 
 Verdict = Literal["approve", "request_changes", "invalid"]
@@ -44,6 +44,8 @@ class DiffReviewer:
         timeout_seconds: float = 60.0,
         max_diff_chars: int = 12_000,
         max_summary_chars: int = 2_000,
+        pricing: Pricing | None = None,
+        max_cost_usd: float | None = None,
     ) -> None:
         for name, value in (
             ("max_steps", max_steps),
@@ -55,12 +57,25 @@ class DiffReviewer:
                 raise ReviewerError(f"{name} must be a positive integer")
         if timeout_seconds <= 0:
             raise ReviewerError("timeout_seconds must be positive")
+        if pricing is not None and not isinstance(pricing, Pricing):
+            raise ReviewerError("pricing must be a Pricing instance")
+        if max_cost_usd is not None:
+            if pricing is None:
+                raise ReviewerError("pricing is required when max_cost_usd is configured")
+            if (
+                isinstance(max_cost_usd, bool)
+                or not isinstance(max_cost_usd, (int, float))
+                or max_cost_usd <= 0
+            ):
+                raise ReviewerError("max_cost_usd must be positive")
         self.provider = provider
         self.max_steps = max_steps
         self.max_tokens = max_tokens
         self.timeout_seconds = timeout_seconds
         self.max_diff_chars = max_diff_chars
         self.max_summary_chars = max_summary_chars
+        self.pricing = pricing
+        self.max_cost_usd = max_cost_usd
 
     def review(
         self,
@@ -86,6 +101,8 @@ class DiffReviewer:
                 max_steps=self.max_steps,
                 max_tokens=self.max_tokens,
                 timeout_seconds=self.timeout_seconds,
+                pricing=self.pricing,
+                max_cost_usd=self.max_cost_usd,
             )
         ).run(Task(prompt, "."), self.provider)
         if result.status != "completed":

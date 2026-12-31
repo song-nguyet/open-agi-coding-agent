@@ -75,12 +75,6 @@ def main() -> int:
             repository_index=repository_index,
         )
         context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
-    reviewer = None
-    if args.review_provider is not None:
-        review_env = dict(os.environ)
-        if args.review_model:
-            review_env["AGI_MODEL_NAME"] = args.review_model
-        reviewer = DiffReviewer(create_provider_from_env(args.review_provider, review_env))
     try:
         pricing, max_cost_usd = resolve_pricing(
             args.price_input_per_million,
@@ -89,6 +83,16 @@ def main() -> int:
         )
     except ValueError as exc:
         raise SystemExit(f"error: {exc}") from exc
+    reviewer = None
+    if args.review_provider is not None:
+        review_env = dict(os.environ)
+        if args.review_model:
+            review_env["AGI_MODEL_NAME"] = args.review_model
+        reviewer = DiffReviewer(
+            create_provider_from_env(args.review_provider, review_env),
+            pricing=pricing,
+            max_cost_usd=max_cost_usd,
+        )
     with tempfile.TemporaryDirectory(prefix="agi-pipeline-checkpoints-") as temporary:
         try:
             pipeline = DraftFixPipeline(
