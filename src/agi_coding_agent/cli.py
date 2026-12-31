@@ -18,6 +18,7 @@ from .config import ConfigurationError, Settings
 from .context import ContextAssembler
 from .execution import load_execution_tasks
 from .github_draft import IssueInput, preview_from_issue
+from .imports import ImportGraph
 from .index import RepositoryIndex
 from .injection import InjectionScanner
 from .memory import MemoryStore
@@ -141,6 +142,10 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--max-chars", type=int, default=20_000)
         if action in {"create", "diff", "patch", "list"}:
             sub.add_argument("--json", action="store_true")
+    imports = subparsers.add_parser("imports", help="Build and inspect the Python import graph")
+    imports.add_argument("directory", type=Path)
+    imports.add_argument("--cycles", action="store_true")
+    imports.add_argument("--json", action="store_true")
     scan_injection = subparsers.add_parser("scan-injection", help="Scan a text file for prompt-injection patterns")
     scan_injection.add_argument("path", type=Path)
     scan_injection.add_argument("--max-findings", type=int, default=50)
@@ -367,6 +372,26 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))
             else:
                 print(packet.text)
+            return 0
+        if args.command == "imports":
+            graph = ImportGraph.build(args.directory)
+            if args.cycles:
+                cycles = graph.cycles()
+                if args.json:
+                    print(json.dumps([list(cycle) for cycle in cycles], indent=2, sort_keys=True))
+                else:
+                    for cycle in cycles:
+                        print(" -> ".join(cycle))
+                return 0
+            if args.json:
+                print(json.dumps([edge.to_dict() for edge in graph.edges], indent=2, sort_keys=True))
+            else:
+                for edge in graph.edges:
+                    suffix = f" -> {edge.target_path}" if edge.target_path else ""
+                    print(
+                        f"{edge.source_path}:{edge.line} {edge.module}"
+                        f"{' (relative)' if edge.relative else ''}{suffix}"
+                    )
             return 0
         if args.command == "scan-injection":
             text = _read_text_file(args.path, "text")
