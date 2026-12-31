@@ -22,7 +22,7 @@ from .index import RepositoryIndex
 from .memory import MemoryStore
 from .models import Task
 from .patch import apply_unified_patch
-from .policy import Policy
+from .policy import DEFAULT_ALLOWED_COMMANDS, Policy
 from .provider import (
     PROVIDER_PRESETS,
     ModelProvider,
@@ -52,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--json", action="store_true", help="Emit structured JSON")
     run.add_argument("--allow-write", action="store_true", help="Grant workspace file write tools")
     run.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tools in Docker sandbox")
+    run.add_argument(
+        "--allow-command",
+        action="append",
+        default=[],
+        help="Additional executable name allowed for shell tools (repeatable)",
+    )
     run.add_argument(
         "--sandbox-image",
         default="python:3.11-slim",
@@ -209,8 +215,27 @@ def main(argv: list[str] | None = None) -> int:
                 provider = create_provider_from_env(settings.provider, os.environ)
             tools: ToolRegistry | None = None
             policy: Policy | None = None
+            extra_commands: list[str] = []
+            for raw_command in args.allow_command:
+                command = raw_command.strip()
+                if (
+                    not command
+                    or "/" in command
+                    or "\\" in command
+                    or any(ord(char) < 32 or char.isspace() for char in command)
+                ):
+                    raise ConfigurationError("invalid --allow-command value")
+                if command not in extra_commands:
+                    extra_commands.append(command)
             if args.allow_write or args.allow_shell:
-                policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
+                allowed_commands = tuple(
+                    dict.fromkeys((*DEFAULT_ALLOWED_COMMANDS, *extra_commands))
+                )
+                policy = Policy(
+                    allow_write=args.allow_write,
+                    allow_shell=args.allow_shell,
+                    allowed_commands=allowed_commands,
+                )
                 workspace_path = Path(workspace)
                 toolset: WorkspaceToolset
                 if args.allow_shell:

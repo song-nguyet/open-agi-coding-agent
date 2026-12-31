@@ -80,6 +80,7 @@
 - Added checkpoint deletion and CLI `validate-suite` for execution suites.
 - Added CLI `doctor` environment checks and `providers` preset listing.
 - Added trace filtering (`--event-type`, `--contains`) and `--summary` output.
+- Added repeatable CLI `run --allow-command` shell allowlist extension with validation.
 
 ## 0.1.0-dev0
 

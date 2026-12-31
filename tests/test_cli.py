@@ -862,3 +862,59 @@ def test_cli_trace_filters_and_summary(tmp_path, capsys) -> None:
 
     assert main(["trace", str(trace), "--summary"]) == 0
     assert "provider.completed: 1" in capsys.readouterr().out
+
+
+def test_cli_allow_command_extends_shell_allowlist(capsys, workspace, monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderResponse
+    from agi_coding_agent.registry import ToolCall
+    from agi_coding_agent.sandbox import SandboxResult
+
+    commands: list[list[str]] = []
+
+    class FakeDockerSandbox:
+        def __init__(self, ws, config=None) -> None:
+            del ws, config
+
+        def run(self, argv):
+            commands.append(argv)
+            return SandboxResult(0, "echo-out", False)
+
+    class ShellProvider:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def complete(self, task, context):
+            del task, context
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderResponse(
+                    "",
+                    tokens_used=1,
+                    done=False,
+                    tool_calls=(ToolCall("c1", "run_shell", {"argv": ["echo", "hi"]}),),
+                )
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr("agi_coding_agent.cli.create_provider_from_env", lambda *a, **k: ShellProvider())
+    monkeypatch.setattr("agi_coding_agent.cli.DockerSandbox", FakeDockerSandbox)
+    base_args = [
+        "run",
+        "Do work",
+        "--workspace",
+        str(workspace),
+        "--allow-shell",
+        "--trace",
+        str(workspace / "trace.jsonl"),
+    ]
+    assert main(base_args + ["--allow-command", "echo", "--json"]) == 0
+    assert commands == [["echo", "hi"]]
+    capsys.readouterr()
+
+    commands.clear()
+    monkeypatch.setattr("agi_coding_agent.cli.create_provider_from_env", lambda *a, **k: ShellProvider())
+    assert main(base_args + ["--json"]) == 0
+    assert commands == []
+    capsys.readouterr()
+    assert main(base_args + ["--allow-command", "bad/command", "--json"]) == 2
+    assert "error:" in capsys.readouterr().err
