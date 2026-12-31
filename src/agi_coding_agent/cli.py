@@ -70,6 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     run.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory")
     run.add_argument("--symbols", action="store_true", help="Include relevant Python symbols in context")
+    run.add_argument("--scan-injection", action="store_true", help="Warn about prompt-injection patterns in context")
     run.add_argument("--max-context-chars", type=int, default=None)
     run.add_argument("--max-cost-usd", type=float, default=None)
     run.add_argument("--price-input-per-million", type=float, default=None)
@@ -282,7 +283,16 @@ def main(argv: list[str] | None = None) -> int:
                     skill_catalog=skill_catalog,
                     repository_index=repository_index,
                     symbol_index=symbol_index,
+                    scan_for_injection=args.scan_injection,
                 ).build(args.prompt, Path(workspace))
+                for finding in packet.injection_findings:
+                    print(
+                        "warning: prompt injection pattern "
+                        f"{finding.category}/{finding.pattern_id} "
+                        f"in {finding.source}:{finding.line}: "
+                        f"{finding.excerpt}",
+                        file=sys.stderr,
+                    )
                 if packet.text:
                     prompt = f"{args.prompt}\n\n{packet.text}"
             pricing = None

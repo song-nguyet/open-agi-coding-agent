@@ -65,6 +65,7 @@
 - Validated memory `expires_at`/`created_at` timestamps on write and converted corrupt memory-file entries into clear `ValueError`s.
 - Added context-provider injection to `agent_solver` and memory/skills/index context flags to `scripts/run_execution_eval.py`.
 - Wired approved memory, skill catalog, and repository-index context into both solvers used by `scripts/run_improvement_cycle.py`.
+- Added CLI `run --scan-injection` warnings for prompt-injection patterns found in assembled context and workspace files.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.
