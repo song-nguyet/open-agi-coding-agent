@@ -1,7 +1,12 @@
 import subprocess
 from pathlib import Path
 
-from agi_coding_agent.execution import ExecutionRunner, agent_solver, load_execution_tasks
+from agi_coding_agent.execution import (
+    ExecutionRunner,
+    ExecutionTask,
+    agent_solver,
+    load_execution_tasks,
+)
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import ProviderResponse
 from agi_coding_agent.registry import ToolCall
@@ -87,3 +92,30 @@ def test_agent_solver_requires_completed_status() -> None:
         tasks, agent_solver(FailingProvider(), policy=Policy(allow_write=True))
     )
     assert report.cases[0].failure_code == "AgentRunError"
+
+
+def test_agent_solver_injects_context_provider_into_prompt(tmp_path) -> None:
+    class RecordingProvider:
+        def __init__(self) -> None:
+            self.prompts: list[str] = []
+
+        def complete(self, task, context):
+            del context
+            self.prompts.append(task.prompt)
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = RecordingProvider()
+    task = ExecutionTask(
+        "context-task",
+        "Fix the parser",
+        tmp_path,
+        (("python", "-c", "pass"),),
+    )
+    solver = agent_solver(
+        provider,
+        context_provider=lambda prompt: f"Approved guidance for {prompt}",
+    )
+    solver(task, tmp_path)
+    assert "Fix the parser" in provider.prompts[0]
+    assert "Repository context:" in provider.prompts[0]
+    assert "Approved guidance for Fix the parser" in provider.prompts[0]

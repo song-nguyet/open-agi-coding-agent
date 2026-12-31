@@ -74,6 +74,7 @@ def agent_solver(
     max_cost_usd: float | None = None,
     max_context_chars: int | None = None,
     sink: EventSink | None = None,
+    context_provider: Callable[[str], str] | None = None,
 ) -> Solver:
     """Build a solver that runs the bounded agent with workspace tools.
 
@@ -91,6 +92,13 @@ def agent_solver(
         else:
             tools = workspace_registry(WorkspaceTools(workspace, active_policy))
         advertise_tool_specs(provider, tools)
+        prompt = task.prompt
+        if context_provider is not None:
+            context = context_provider(task.prompt)
+            if not isinstance(context, str):
+                raise AgentRunError("context provider must return text")
+            if context.strip():
+                prompt = f"{task.prompt}\n\nRepository context:\n{context.strip()}"
         result = Agent(
             max_steps,
             max_tokens,
@@ -99,7 +107,7 @@ def agent_solver(
             pricing=pricing,
             max_cost_usd=max_cost_usd,
         ).run(
-            Task(task.prompt, str(workspace), task.task_id),
+            Task(prompt, str(workspace), task.task_id),
             provider=provider,
             sink=sink,
             tools=tools,
