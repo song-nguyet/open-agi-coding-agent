@@ -32,7 +32,7 @@ from .provider import (
 )
 from .registry import ToolRegistry
 from .reviewer import DiffReviewer
-from .runtime import Pricing
+from .runtime import Pricing, resolve_pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 from .skills import SkillCatalog
 from .symbols import SymbolIndex, find_references
@@ -95,6 +95,9 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument("--title", default=None, help="Optional change title for the review request")
     review.add_argument("--request", default="Review the proposed change")
     review.add_argument("--max-diff-chars", type=int, default=12_000)
+    review.add_argument("--price-input-per-million", type=float, default=None)
+    review.add_argument("--price-output-per-million", type=float, default=None)
+    review.add_argument("--max-cost-usd", type=float, default=None)
     review.add_argument("--json", action="store_true", help="Emit structured JSON")
     apply_patch = subparsers.add_parser("apply-patch", help="Apply a strict unified diff to the workspace")
     apply_patch.add_argument("patch_path", type=Path)
@@ -688,7 +691,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "review":
             diff_text = _read_text_file(args.diff_path, "diff")
             provider = create_provider_from_env(settings.provider, os.environ)
-            reviewer = DiffReviewer(provider, max_diff_chars=args.max_diff_chars)
+            pricing, max_cost_usd = resolve_pricing(
+                args.price_input_per_million,
+                args.price_output_per_million,
+                args.max_cost_usd,
+            )
+            reviewer = DiffReviewer(
+                provider,
+                max_diff_chars=args.max_diff_chars,
+                pricing=pricing,
+                max_cost_usd=max_cost_usd,
+            )
             request = args.request
             if args.title:
                 request = f"{args.title}\n\n{args.request}"

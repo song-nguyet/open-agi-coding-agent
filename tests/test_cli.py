@@ -66,9 +66,10 @@ def test_cli_review_infers_changed_files_and_title(tmp_path, monkeypatch, capsys
     seen: dict[str, object] = {}
 
     class RecordingReviewer:
-        def __init__(self, provider, *, max_diff_chars=12_000) -> None:
+        def __init__(self, provider, *, max_diff_chars=12_000, **kwargs) -> None:
             seen["provider"] = provider
             seen["max_diff_chars"] = max_diff_chars
+            seen["review_kwargs"] = kwargs
 
         def review(self, request, diff, changed_files):
             seen["request"] = request
@@ -87,6 +88,12 @@ def test_cli_review_infers_changed_files_and_title(tmp_path, monkeypatch, capsys
             str(diff_file),
             "--title",
             "Fix pagination",
+            "--price-input-per-million",
+            "1",
+            "--price-output-per-million",
+            "2",
+            "--max-cost-usd",
+            "0.5",
             "--json",
         ]
     )
@@ -98,6 +105,10 @@ def test_cli_review_infers_changed_files_and_title(tmp_path, monkeypatch, capsys
         ("added", "docs/readme.md"),
     )
     assert "Fix pagination" in str(seen["request"])
+    kwargs = seen["review_kwargs"]
+    assert kwargs["pricing"].input_per_million == 1
+    assert kwargs["pricing"].output_per_million == 2
+    assert kwargs["max_cost_usd"] == 0.5
 
 
 def test_cli_run_with_allow_write_executes_workspace_tool(capsys, workspace, monkeypatch) -> None:
