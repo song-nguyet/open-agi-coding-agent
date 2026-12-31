@@ -15,6 +15,7 @@ from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.runtime import resolve_pricing
 from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
+from agi_coding_agent.symbols import SymbolIndex
 from agi_coding_agent.verified_runner import (
     VerifiedCodingRunner,
     VerifiedRunError,
@@ -47,6 +48,7 @@ def main() -> int:
     parser.add_argument("--price-output-per-million", type=float, default=None)
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--skills-dir", type=Path, default=None)
+    parser.add_argument("--symbols", action="store_true")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     args = parser.parse_args()
     selected = args.check or ["test"]
@@ -66,6 +68,7 @@ def main() -> int:
         skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
     except (OSError, ValueError) as exc:
         raise SystemExit("error: skill catalog directory is invalid") from exc
+    symbol_index = SymbolIndex.build(args.workspace) if args.symbols else None
     repository_index = None
     if args.index_file is not None:
         repository_index = RepositoryIndex.load(args.index_file)
@@ -75,11 +78,13 @@ def main() -> int:
         memory_store is not None
         or skill_catalog is not None
         or repository_index is not None
+        or symbol_index is not None
     ):
         assembler = ContextAssembler(
             memory_store=memory_store,
             skill_catalog=skill_catalog,
             repository_index=repository_index,
+            symbol_index=symbol_index,
         )
         context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
     try:

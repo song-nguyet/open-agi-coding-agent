@@ -35,6 +35,7 @@ from .github_draft import (
 )
 from .improvement import ImprovementCycle, ImprovementCycleResult
 from .index import IndexedChunk, RepositoryIndex, RepositoryIndexError, SearchSnippet
+from .injection import InjectionFinding, InjectionScanError, InjectionScanner
 from .memory import MemoryRecord, MemoryStore, new_memory
 from .memory_approval import (
     MemoryApproval,
@@ -172,6 +173,9 @@ __all__ = [
     "ImprovementCycle",
     "ImprovementCycleResult",
     "IndexedChunk",
+    "InjectionFinding",
+    "InjectionScanError",
+    "InjectionScanner",
     "IssueInput",
     "MemoryApproval",
     "MemoryApprovalError",

@@ -72,7 +72,8 @@ class _Collector(ast.NodeVisitor):
         args = ast.unparse(node.args)
         if not args.startswith("("):
             args = f"({args})"
-        signature = f"{prefix}def {node.name}{args}"
+        returns = f" -> {ast.unparse(node.returns)}" if node.returns is not None else ""
+        signature = f"{prefix}def {node.name}{args}{returns}"
         self._add(node, kind, signature)
         self.stack.append((node.name, kind))
         self.generic_visit(node)
