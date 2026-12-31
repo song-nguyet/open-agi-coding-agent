@@ -67,6 +67,7 @@
 - Wired approved memory, skill catalog, and repository-index context into both solvers used by `scripts/run_improvement_cycle.py`.
 - Added CLI `run --scan-injection` warnings for prompt-injection patterns found in assembled context and workspace files.
 - Hardened CLI text-file inputs to reject symlinks and files over 5 MB for scan, review, and patch commands.
+- Added `--trace` audit logging to execution-eval and improvement-cycle scripts.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.

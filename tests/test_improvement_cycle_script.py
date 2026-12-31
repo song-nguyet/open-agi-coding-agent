@@ -34,6 +34,7 @@ def test_run_improvement_cycle_builds_context_for_both_solvers(
     )
     trajectory = tmp_path / "trajectory.jsonl"
     trajectory.write_text("", encoding="utf-8")
+    trace = tmp_path / "trace.jsonl"
     seen_solver_kwargs: list[dict[str, object]] = []
     seen_cycle: dict[str, object] = {}
 
@@ -85,6 +86,8 @@ def test_run_improvement_cycle_builds_context_for_both_solvers(
             "--build-index",
             "--context-workspace",
             str(workspace),
+            "--trace",
+            str(trace),
             "--output",
             str(output),
         ],
@@ -99,5 +102,7 @@ def test_run_improvement_cycle_builds_context_for_both_solvers(
         assert "python-ruff" in text
         assert "Workspace files" in text
         assert "app.py" in text
+        sink = kwargs["sink"]
+        assert sink.path == trace
     assert output.read_text(encoding="utf-8") == "{}"
     capsys.readouterr()

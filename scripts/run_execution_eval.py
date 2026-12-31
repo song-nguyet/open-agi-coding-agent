@@ -15,6 +15,7 @@ from agi_coding_agent.provider import ModelProvider, create_provider_from_env
 from agi_coding_agent.runtime import Pricing
 from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
+from agi_coding_agent.tracing import JsonlTraceSink
 from agi_coding_agent.trajectory import (
     TrajectoryStore,
     mine_failures,
@@ -45,6 +46,7 @@ def main() -> int:
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context")
     parser.add_argument("--context-workspace", type=Path, default=Path("."))
+    parser.add_argument("--trace", type=Path, help="Write redacted JSONL events")
     parser.add_argument("--trajectory", type=Path, help="Append redacted trajectory metadata JSONL")
     parser.add_argument("--mine-failures", type=Path, help="Write deterministic failure mining report")
     args = parser.parse_args()
@@ -80,6 +82,7 @@ def main() -> int:
         context_provider = lambda prompt: assembler.build(
             prompt, args.context_workspace
         ).text
+    trace_sink = JsonlTraceSink(args.trace) if args.trace is not None else None
     solver = agent_solver(
         _provider(args.provider),
         policy=policy,
@@ -89,6 +92,7 @@ def main() -> int:
         max_cost_usd=args.max_cost_usd,
         max_context_chars=args.max_context_chars,
         context_provider=context_provider,
+        sink=trace_sink,
     )
     report = ExecutionRunner(docker_sandbox_factory(args.sandbox_image)).run(tasks, solver)
     ExecutionRunner.export(report, args.output)

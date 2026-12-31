@@ -16,10 +16,17 @@ from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.sandbox import DockerSandbox
 from agi_coding_agent.self_improve import PromotionApproval
 from agi_coding_agent.skills import SkillCatalog
+from agi_coding_agent.tracing import JsonlTraceSink
 from agi_coding_agent.trajectory import TrajectoryStore
 
 
-def _solver(provider_name: str, model: str | None, policy: Policy, context_provider=None):
+def _solver(
+    provider_name: str,
+    model: str | None,
+    policy: Policy,
+    context_provider=None,
+    sink: JsonlTraceSink | None = None,
+):
     env = dict(os.environ)
     if model:
         env["AGI_MODEL_NAME"] = model
@@ -29,6 +36,7 @@ def _solver(provider_name: str, model: str | None, policy: Policy, context_provi
         policy=policy,
         sandbox_factory=DockerSandbox,
         context_provider=context_provider,
+        sink=sink,
     )
 
 
@@ -51,6 +59,7 @@ def main() -> int:
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context")
     parser.add_argument("--context-workspace", type=Path, default=Path("."))
+    parser.add_argument("--trace", type=Path, default=None, help="Write redacted JSONL events")
     parser.add_argument("--output", type=Path, default=Path("build/improvement-cycle.json"))
     args = parser.parse_args()
     tasks = load_execution_tasks(args.suite)
@@ -87,6 +96,7 @@ def main() -> int:
         context_provider = lambda prompt: assembler.build(
             prompt, args.context_workspace
         ).text
+    trace_sink = JsonlTraceSink(args.trace) if args.trace is not None else None
     cycle = ImprovementCycle(
         TrajectoryStore(args.trajectory),
         tasks,
@@ -99,12 +109,14 @@ def main() -> int:
                 args.baseline_model,
                 policy,
                 context_provider,
+                trace_sink,
             ),
             candidate_solver=_solver(
                 args.candidate_provider,
                 args.candidate_model,
                 policy,
                 context_provider,
+                trace_sink,
             ),
             baseline_id=args.baseline_provider,
             candidate_id=args.candidate_provider,
