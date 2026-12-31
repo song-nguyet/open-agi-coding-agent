@@ -836,3 +836,29 @@ def test_cli_providers_lists_presets(capsys) -> None:
     assert openai["requires_api_key"] is True
     assert main(["providers"]) == 0
     assert "openai" in capsys.readouterr().out
+
+
+def test_cli_trace_filters_and_summary(tmp_path, capsys) -> None:
+    from agi_coding_agent.models import Event
+    from agi_coding_agent.tracing import JsonlTraceSink
+
+    trace = tmp_path / "trace.jsonl"
+    sink = JsonlTraceSink(trace)
+    sink.emit(Event("provider.completed", "provider turn ok", metadata={"step": 1}))
+    sink.emit(Event("tool.completed", "tool needle result", metadata={"tool": "read_file"}))
+
+    assert main(["trace", str(trace), "--event-type", "tool.completed", "--json"]) == 0
+    filtered = json.loads(capsys.readouterr().out)
+    assert [item["event_type"] for item in filtered] == ["tool.completed"]
+
+    assert main(["trace", str(trace), "--contains", "NEEDLE"]) == 0
+    text = capsys.readouterr().out
+    assert "needle" in text
+    assert "provider turn ok" not in text
+
+    assert main(["trace", str(trace), "--summary", "--json"]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary == {"provider.completed": 1, "tool.completed": 1}
+
+    assert main(["trace", str(trace), "--summary"]) == 0
+    assert "provider.completed: 1" in capsys.readouterr().out

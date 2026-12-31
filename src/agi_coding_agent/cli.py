@@ -76,6 +76,9 @@ def build_parser() -> argparse.ArgumentParser:
     trace = subparsers.add_parser("trace", help="Display a redacted JSONL trace log")
     trace.add_argument("path", help="Path to a JSONL trace file")
     trace.add_argument("--limit", type=int, default=1000, help="Maximum number of events")
+    trace.add_argument("--event-type", action="append", default=[], help="Filter by event type")
+    trace.add_argument("--contains", default=None, help="Filter by case-insensitive message/metadata substring")
+    trace.add_argument("--summary", action="store_true", help="Print counts by event type")
     trace.add_argument("--json", action="store_true", help="Emit structured JSON")
     review = subparsers.add_parser("review", help="Review a unified diff with a configured provider")
     review.add_argument("diff_path", type=Path)
@@ -513,6 +516,31 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "trace":
             events = load_trace(Path(args.path), limit=args.limit)
+            if args.event_type:
+                allowed_types = set(args.event_type)
+                events = tuple(event for event in events if event.event_type in allowed_types)
+            if args.contains is not None:
+                needle = args.contains.casefold()
+                events = tuple(
+                    event
+                    for event in events
+                    if needle in event.message.casefold()
+                    or any(
+                        needle in str(key).casefold() or needle in str(value).casefold()
+                        for key, value in event.metadata.items()
+                    )
+                )
+            if args.summary:
+                counts: dict[str, int] = {}
+                for event in events:
+                    counts[event.event_type] = counts.get(event.event_type, 0) + 1
+                ordered = dict(sorted(counts.items()))
+                if args.json:
+                    print(json.dumps(ordered, indent=2, sort_keys=True))
+                else:
+                    for name, count in ordered.items():
+                        print(f"{name}: {count}")
+                return 0
             if args.json:
                 print(json.dumps([event.to_dict() for event in events], indent=2, sort_keys=True))
             else:
