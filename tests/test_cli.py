@@ -731,3 +731,73 @@ def test_cli_checkpoint_list_reports_saved_snapshots(tmp_path, capsys) -> None:
     assert len(payload) == 1
     assert payload[0]["file_count"] == 1
     assert payload[0]["total_bytes"] == 4
+
+
+
+
+def test_cli_checkpoint_delete_removes_snapshot(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    store = tmp_path / "cp"
+    assert main(["checkpoint", "create", "--workspace", str(workspace), "--store", str(store), "--json"]) == 0
+    checkpoint_id = json.loads(capsys.readouterr().out)["checkpoint_id"]
+    assert (
+        main(
+            [
+                "checkpoint",
+                "delete",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                checkpoint_id,
+            ]
+        )
+        == 0
+    )
+    assert "deleted" in capsys.readouterr().out
+    assert main(["checkpoint", "list", "--workspace", str(workspace), "--store", str(store), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    assert (
+        main(
+            [
+                "checkpoint",
+                "delete",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                checkpoint_id,
+            ]
+        )
+        == 2
+    )
+    assert "error:" in capsys.readouterr().err
+
+
+def test_cli_validate_execution_suite(tmp_path, capsys) -> None:
+    suite = tmp_path / "suite" / "task-1"
+    fixture = suite / "fixture"
+    fixture.mkdir(parents=True)
+    (fixture / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (suite / "task.json").write_text(
+        json.dumps(
+            {
+                "task_id": "task-1",
+                "prompt": "Fix",
+                "hidden_tests": [["python", "-c", "pass"]],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert main(["validate-suite", str(tmp_path / "suite"), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {"task_count": 1, "task_ids": ["task-1"]}
+    broken = tmp_path / "broken" / "bad"
+    broken.mkdir(parents=True)
+    (broken / "task.json").write_text(json.dumps({"task_id": "bad", "prompt": "x"}), encoding="utf-8")
+    assert main(["validate-suite", str(tmp_path / "broken")]) == 2
+    assert "error:" in capsys.readouterr().err

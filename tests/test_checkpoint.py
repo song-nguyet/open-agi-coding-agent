@@ -134,3 +134,19 @@ def test_checkpoint_patch_redacts_secret_values(tmp_path: Path) -> None:
     assert "[REDACTED]" in patch
     preview = cp.patch(manifest.checkpoint_id, max_chars=10)
     assert len(preview) <= 10
+
+
+def test_checkpoint_delete_removes_snapshot_and_rejects_missing(tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    cp = WorkspaceCheckpoint(workspace, tmp_path / "cp")
+    manifest = cp.create()
+    assert len(cp.list()) == 1
+    cp.delete(manifest.checkpoint_id)
+    assert cp.list() == ()
+    assert not manifest.manifest_path.parent.exists()
+    with pytest.raises(CheckpointError):
+        cp.delete(manifest.checkpoint_id)
+    with pytest.raises(CheckpointError):
+        cp.delete("../escape")

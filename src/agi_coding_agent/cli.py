@@ -15,6 +15,7 @@ from .coding_tools import WorkspaceToolset, workspace_registry
 from .comparison import compare_execution_reports, load_execution_report, render_comparison
 from .config import ConfigurationError, Settings
 from .context import ContextAssembler
+from .execution import load_execution_tasks
 from .github_draft import IssueInput, preview_from_issue
 from .index import RepositoryIndex
 from .memory import MemoryStore
@@ -106,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     memory_delete.add_argument("--record-id", required=True)
     checkpoint = subparsers.add_parser("checkpoint", help="Create, diff, patch, or restore workspace checkpoints")
     checkpoint_sub = checkpoint.add_subparsers(dest="checkpoint_command", required=True)
-    for action in ("create", "diff", "patch", "restore", "list"):
+    for action in ("create", "diff", "patch", "restore", "list", "delete"):
         sub = checkpoint_sub.add_parser(action)
         sub.add_argument("--workspace", type=Path, required=True)
         sub.add_argument("--store", type=Path, required=True)
@@ -116,6 +117,9 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--max-chars", type=int, default=20_000)
         if action in {"create", "diff", "patch", "list"}:
             sub.add_argument("--json", action="store_true")
+    validate_suite = subparsers.add_parser("validate-suite", help="Validate an execution task suite directory")
+    validate_suite.add_argument("directory", type=Path)
+    validate_suite.add_argument("--json", action="store_true")
     compare = subparsers.add_parser("compare-reports", help="Compare two execution report JSON files")
     compare.add_argument("baseline", type=Path)
     compare.add_argument("candidate", type=Path)
@@ -276,6 +280,18 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(packet.text)
             return 0
+        if args.command == "validate-suite":
+            tasks = load_execution_tasks(args.directory)
+            payload = {
+                "task_count": len(tasks),
+                "task_ids": [task.task_id for task in tasks],
+            }
+            if args.json:
+                print(json.dumps(payload, indent=2, sort_keys=True))
+            else:
+                ids = ",".join(task.task_id for task in tasks)
+                print(f"valid suite tasks={len(tasks)} ids={ids}")
+            return 0
         if args.command == "compare-reports":
             comparison = compare_execution_reports(
                 load_execution_report(args.baseline),
@@ -290,6 +306,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "checkpoint":
             cp = WorkspaceCheckpoint(args.workspace, args.store)
+            if args.checkpoint_command == "delete":
+                cp.delete(args.checkpoint_id)
+                print(f"deleted {args.checkpoint_id}")
+                return 0
             if args.checkpoint_command == "list":
                 invalid: list[tuple[str, str]] = []
                 checkpoints = cp.list(

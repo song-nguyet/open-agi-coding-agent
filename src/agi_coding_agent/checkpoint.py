@@ -152,6 +152,16 @@ class WorkspaceCheckpoint:
             raise CheckpointError("checkpoint manifest has conflicting paths")
         return entries
 
+    def delete(self, checkpoint_id: str) -> None:
+        """Delete one validated checkpoint directory after manifest checks."""
+        self._load(checkpoint_id)
+        directory = self.store_dir / checkpoint_id
+        if directory.is_symlink() or not directory.is_dir():
+            raise CheckpointError("checkpoint directory is invalid")
+        if directory.resolve().parent != self.store_dir.resolve():
+            raise CheckpointError("checkpoint escapes the store")
+        shutil.rmtree(directory)
+
     def list(
         self, *, on_invalid: Callable[[str, CheckpointError], None] | None = None
     ) -> tuple[Checkpoint, ...]:
