@@ -35,7 +35,7 @@ from .reviewer import DiffReviewer
 from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 from .skills import SkillCatalog
-from .symbols import SymbolIndex
+from .symbols import SymbolIndex, find_references
 from .tools import WorkspaceTools
 from .tracing import JsonlTraceSink, load_trace, redact, render_trace
 
@@ -145,6 +145,7 @@ def build_parser() -> argparse.ArgumentParser:
     symbols = subparsers.add_parser("symbols", help="Index and query Python definitions")
     symbols.add_argument("directory", type=Path)
     symbols.add_argument("--query", default=None)
+    symbols.add_argument("--references", default=None)
     symbols.add_argument("--kind", action="append", choices=["class", "function", "method"], default=[])
     symbols.add_argument("--path-prefix", default=None)
     symbols.add_argument("--max-results", type=int, default=50)
@@ -383,6 +384,22 @@ def main(argv: list[str] | None = None) -> int:
                     )
             return 1 if findings else 0
         if args.command == "symbols":
+            if args.references is not None:
+                refs = find_references(
+                    args.directory, args.references, max_results=args.max_results
+                )
+                if args.json:
+                    print(
+                        json.dumps(
+                            [item.to_dict() for item in refs],
+                            indent=2,
+                            sort_keys=True,
+                        )
+                    )
+                else:
+                    for item in refs:
+                        print(f"{item.path}:{item.line} {item.kind} {item.context}")
+                return 0
             index = SymbolIndex.build(args.directory)
             if args.query is not None:
                 results = index.search(

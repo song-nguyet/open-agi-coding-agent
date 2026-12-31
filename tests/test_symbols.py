@@ -146,3 +146,58 @@ def test_cli_symbols_query(tmp_path, capsys) -> None:
     assert "Worker.run" in capsys.readouterr().out
     assert main(["symbols", str(tmp_path / "missing"), "--query", "x"]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_reference_search_finds_uses_and_skips_definitions(tmp_path: Path) -> None:
+    from agi_coding_agent.symbols import Reference, find_references
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "use.py").write_text(
+        "def helper(value):\n"
+        "    return value\n"
+        "\n"
+        "x = helper(1)\n"
+        "obj.helper(2)\n"
+        "def helper2():\n"
+        "    return helper\n",
+        encoding="utf-8",
+    )
+    refs = find_references(ws, "helper")
+    assert refs
+    assert all(isinstance(item, Reference) for item in refs)
+    lines = [(item.path, item.line, item.kind) for item in refs]
+    assert ("use.py", 4, "name") in lines
+    assert ("use.py", 5, "attribute") in lines
+    assert ("use.py", 7, "name") in lines
+    assert all(item.line != 1 for item in refs)
+    assert all(len(item.context) <= 200 for item in refs)
+    assert find_references(ws, "helper", max_results=1).__len__() == 1
+    with pytest.raises(SymbolIndexError):
+        find_references(ws, "")
+    with pytest.raises(SymbolIndexError):
+        find_references(ws, "helper", max_results=0)
+
+
+def test_find_references_tool_and_cli(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+    from agi_coding_agent.coding_tools import workspace_registry
+    from agi_coding_agent.policy import Policy
+    from agi_coding_agent.registry import ToolCall
+    from agi_coding_agent.tools import WorkspaceTools
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "m.py").write_text("def target():\n    pass\n\ntarget()\n", encoding="utf-8")
+    registry = workspace_registry(WorkspaceTools(ws), extended=True)
+    result = registry.invoke(
+        ToolCall("r1", "find_references", {"name": "target"}), Policy()
+    )
+    assert result.ok is True
+    assert "m.py:4 name" in result.output
+    assert registry.invoke(ToolCall("r2", "find_references", {}), Policy()).ok is False
+
+    assert main(["symbols", str(ws), "--references", "target", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload[0]["path"] == "m.py"
+    assert payload[0]["line"] == 4

@@ -8,6 +8,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from .tracing import redact
+
 Kind = Literal["class", "function", "method"]
 VALID_KINDS = {"class", "function", "method"}
 _IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
@@ -26,6 +28,17 @@ class Symbol:
     line: int
     end_line: int
     signature: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class Reference:
+    path: str
+    line: int
+    kind: Literal["name", "attribute"]
+    context: str
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -84,6 +97,71 @@ class _Collector(ast.NodeVisitor):
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
         self._visit_function(node, "async ")
+
+
+class _ReferenceCollector(ast.NodeVisitor):
+    def __init__(self, path: str, name: str, source_lines: list[str]) -> None:
+        self.path = path
+        self.name = name
+        self.source_lines = source_lines
+        self.references: list[Reference] = []
+
+    def _add(self, line: int, kind: Literal["name", "attribute"]) -> None:
+        context = self.source_lines[line - 1].strip() if 0 < line <= len(self.source_lines) else ""
+        self.references.append(Reference(self.path, line, kind, redact(context, 200)))
+
+    def visit_Name(self, node: ast.Name) -> None:
+        if isinstance(node.ctx, ast.Load) and node.id == self.name:
+            self._add(node.lineno, "name")
+        self.generic_visit(node)
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        if node.attr == self.name:
+            self._add(node.lineno, "attribute")
+        self.generic_visit(node)
+
+
+def find_references(
+    workspace: Path,
+    name: str,
+    *,
+    max_results: int = 100,
+    max_files: int = 1000,
+    max_file_bytes: int = 500_000,
+) -> tuple[Reference, ...]:
+    if not name.strip():
+        raise SymbolIndexError("reference name must be non-empty")
+    if max_results < 1 or max_results > 500 or max_files < 1 or max_file_bytes < 1:
+        raise SymbolIndexError("reference limits must be positive")
+    try:
+        root = workspace.expanduser().resolve(strict=True)
+    except OSError as exc:
+        raise SymbolIndexError("workspace does not exist") from exc
+    if not root.is_dir():
+        raise SymbolIndexError("workspace must be a directory")
+    references: list[Reference] = []
+    files_seen = 0
+    for path in sorted(root.rglob("*.py")):
+        relative_parts = path.relative_to(root).parts
+        if any(part in _IGNORED_DIRS for part in relative_parts):
+            continue
+        if path.is_symlink() or not path.is_file():
+            continue
+        files_seen += 1
+        if files_seen > max_files:
+            raise SymbolIndexError("workspace exceeds reference file limit")
+        if path.stat().st_size > max_file_bytes:
+            continue
+        try:
+            source = path.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=str(path))
+        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+            continue
+        collector = _ReferenceCollector(Path(*relative_parts).as_posix(), name, source.splitlines())
+        collector.visit(tree)
+        references.extend(collector.references)
+    references.sort(key=lambda item: (item.path, item.line, item.kind, item.context))
+    return tuple(references[:max_results])
 
 
 @dataclass(frozen=True)

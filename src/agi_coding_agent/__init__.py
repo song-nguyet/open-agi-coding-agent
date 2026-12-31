@@ -106,7 +106,7 @@ from .self_improve import (
     promotion_fingerprint,
 )
 from .skills import SkillCatalog, SkillManifest
-from .symbols import Symbol, SymbolIndex, SymbolIndexError
+from .symbols import Reference, Symbol, SymbolIndex, SymbolIndexError, find_references
 from .trajectory import (
     FailureCluster,
     FailureMiningReport,
@@ -197,6 +197,7 @@ __all__ = [
     "ProviderPreset",
     "ProviderResponse",
     "ProviderRoleRunner",
+    "Reference",
     "ReportLoadError",
     "ReportTransition",
     "RepositoryIndex",
@@ -246,6 +247,7 @@ __all__ = [
     "create_record",
     "docker_sandbox_factory",
     "export_memory_candidates",
+    "find_references",
     "load_execution_report",
     "load_execution_tasks",
     "load_memory_candidates",
