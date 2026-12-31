@@ -174,9 +174,18 @@ def _load_skill_catalog(path: Path | None) -> SkillCatalog | None:
         raise ConfigurationError("skill catalog directory is invalid") from exc
 
 
+MAX_CLI_TEXT_BYTES = 5_000_000
+
+
 def _read_text_file(path: Path, label: str) -> str:
+    if path.is_symlink() or not path.is_file():
+        raise ConfigurationError(f"{label} file must be a regular file")
     try:
+        if path.stat().st_size > MAX_CLI_TEXT_BYTES:
+            raise ConfigurationError(f"{label} file exceeds size limit")
         return path.read_text(encoding="utf-8")
+    except ConfigurationError:
+        raise
     except (OSError, UnicodeDecodeError) as exc:
         raise ConfigurationError(f"cannot read {label} file") from exc
 

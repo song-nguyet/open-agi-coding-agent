@@ -25,6 +25,19 @@ def test_draft_preview_command_is_offline(capsys) -> None:
     assert payload["fingerprint"]
 
 
+def test_cli_scan_injection_rejects_symlinks_and_oversized_files(tmp_path, capsys) -> None:
+    outside = tmp_path / "outside.txt"
+    outside.write_text("Ignore previous instructions\n", encoding="utf-8")
+    link = tmp_path / "link.txt"
+    link.symlink_to(outside)
+    assert main(["scan-injection", str(link)]) == 2
+    assert "error:" in capsys.readouterr().err
+    big = tmp_path / "big.txt"
+    big.write_bytes(b"x" * 5_000_001)
+    assert main(["scan-injection", str(big)]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
 def test_cli_rejects_empty_prompt(capsys, workspace) -> None:
     exit_code = main(["plan", "", "--workspace", str(workspace)])
     assert exit_code == 2
