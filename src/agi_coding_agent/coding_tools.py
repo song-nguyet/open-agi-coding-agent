@@ -10,6 +10,7 @@ from .policy import Policy
 from .registry import ToolRegistry, ToolSpec
 from .repository import PatchTool, RepositoryReader, SearchHit
 from .sandbox import SandboxResult
+from .symbols import SymbolIndex
 from .tools import ShellResult
 
 MAX_SEARCH_OUTPUT_CHARS = 8_000
@@ -182,6 +183,26 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
         )
         registry.register(
             ToolSpec(
+                "find_symbol",
+                "read",
+                "Search Python definitions (classes, functions, methods) by name or signature.",
+                _object_schema(
+                    {
+                        "query": {"type": "string"},
+                        "kinds": {
+                            "type": "array",
+                            "items": {"type": "string", "enum": ["class", "function", "method"]},
+                        },
+                        "path_prefix": {"type": "string"},
+                        "max_results": {"type": "integer", "minimum": 1, "maximum": 100},
+                    },
+                    ["query"],
+                ),
+            ),
+            lambda args: _find_symbol(tools, args),
+        )
+        registry.register(
+            ToolSpec(
                 "apply_patch",
                 "write",
                 "Apply a strict unified diff atomically inside the workspace.",
@@ -285,6 +306,39 @@ def _shell(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     if result.timed_out:
         raise ToolArgumentError("command timed out")
     return f"exit_code={result.returncode}\n{result.output}"
+
+
+def _find_symbol(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    query = _string_arg(args, "query")
+    kinds = args.get("kinds")
+    if kinds is not None and (
+        not isinstance(kinds, list) or not all(isinstance(kind, str) for kind in kinds)
+    ):
+        raise ToolArgumentError("kinds must be a list of strings")
+    path_prefix = args.get("path_prefix")
+    if path_prefix is not None and not isinstance(path_prefix, str):
+        raise ToolArgumentError("path_prefix must be a string")
+    max_results = args.get("max_results", 50)
+    if (
+        isinstance(max_results, bool)
+        or not isinstance(max_results, int)
+        or not 1 <= max_results <= 100
+    ):
+        raise ToolArgumentError("max_results must be an integer between 1 and 100")
+    index = SymbolIndex.build(tools.workspace)
+    results = index.search(
+        query,
+        kinds=kinds,
+        path_prefix=path_prefix,
+        max_results=max_results,
+    )
+    if not results:
+        return "no symbols"
+    return "\n".join(
+        f"{item.path}:{item.line}-{item.end_line} {item.kind} "
+        f"{item.qualified_name} {item.signature}"
+        for item in results
+    )
 
 
 def _apply_patch_tool(tools: WorkspaceToolset, args: dict[str, Any]) -> str:

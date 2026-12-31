@@ -81,6 +81,7 @@
 - Added CLI `doctor` environment checks and `providers` preset listing.
 - Added trace filtering (`--event-type`, `--contains`) and `--summary` output.
 - Added repeatable CLI `run --allow-command` shell allowlist extension with validation.
+- Added Python AST `SymbolIndex`, `find_symbol` tool, and CLI `symbols` query command.
 
 ## 0.1.0-dev0
 

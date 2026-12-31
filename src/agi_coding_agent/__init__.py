@@ -105,6 +105,7 @@ from .self_improve import (
     promotion_fingerprint,
 )
 from .skills import SkillCatalog, SkillManifest
+from .symbols import Symbol, SymbolIndex, SymbolIndexError
 from .trajectory import (
     FailureCluster,
     FailureMiningReport,
@@ -216,6 +217,9 @@ __all__ = [
     "SkillManifest",
     "SolverMetrics",
     "Strategy",
+    "Symbol",
+    "SymbolIndex",
+    "SymbolIndexError",
     "Task",
     "TrajectoryError",
     "TrajectoryRecord",

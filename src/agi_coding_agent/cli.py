@@ -34,6 +34,7 @@ from .reviewer import DiffReviewer
 from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 from .skills import SkillCatalog
+from .symbols import SymbolIndex
 from .tools import WorkspaceTools
 from .tracing import JsonlTraceSink, load_trace, redact, render_trace
 
@@ -132,6 +133,13 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--max-chars", type=int, default=20_000)
         if action in {"create", "diff", "patch", "list"}:
             sub.add_argument("--json", action="store_true")
+    symbols = subparsers.add_parser("symbols", help="Index and query Python definitions")
+    symbols.add_argument("directory", type=Path)
+    symbols.add_argument("--query", default=None)
+    symbols.add_argument("--kind", action="append", choices=["class", "function", "method"], default=[])
+    symbols.add_argument("--path-prefix", default=None)
+    symbols.add_argument("--max-results", type=int, default=50)
+    symbols.add_argument("--json", action="store_true")
     doctor = subparsers.add_parser("doctor", help="Check workspace, provider, and Docker readiness")
     doctor.add_argument("--workspace", default=None)
     doctor.add_argument("--json", action="store_true")
@@ -319,6 +327,37 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(packet.text)
             return 0
+        if args.command == "symbols":
+            index = SymbolIndex.build(args.directory)
+            if args.query is not None:
+                results = index.search(
+                    args.query,
+                    kinds=args.kind or None,
+                    path_prefix=args.path_prefix,
+                    max_results=args.max_results,
+                )
+            else:
+                results = tuple(
+                    symbol
+                    for symbol in index.symbols
+                    if (not args.kind or symbol.kind in args.kind)
+                    and (args.path_prefix is None or symbol.path.startswith(args.path_prefix))
+                )[: args.max_results]
+            if args.json:
+                print(
+                    json.dumps(
+                        [symbol_item.to_dict() for symbol_item in results],
+                        indent=2,
+                        sort_keys=True,
+                    )
+                )
+            else:
+                for symbol_item in results:
+                    print(
+                        f"{symbol_item.path}:{symbol_item.line}-{symbol_item.end_line} {symbol_item.kind} "
+                        f"{symbol_item.qualified_name} {symbol_item.signature}"
+                    )
+            return 0
         if args.command == "providers":
             presets = [
                 {
@@ -333,9 +372,12 @@ def main(argv: list[str] | None = None) -> int:
             if args.json:
                 print(json.dumps(presets, indent=2, sort_keys=True))
             else:
-                for item in presets:
-                    key = item["api_key_env"] or "-"
-                    print(f"{item['name']} kind={item['kind']} key={key} url={item['base_url']}")
+                for preset_item in presets:
+                    key = preset_item["api_key_env"] or "-"
+                    print(
+                        f"{preset_item['name']} kind={preset_item['kind']} "
+                        f"key={key} url={preset_item['base_url']}"
+                    )
             return 0
         if args.command == "doctor":
             python_ok = sys.version_info >= (3, 11)
