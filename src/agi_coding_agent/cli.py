@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -22,14 +23,19 @@ from .memory import MemoryStore
 from .models import Task
 from .patch import apply_unified_patch
 from .policy import Policy
-from .provider import ModelProvider, create_provider_from_env
+from .provider import (
+    PROVIDER_PRESETS,
+    ModelProvider,
+    ProviderError,
+    create_provider_from_env,
+)
 from .registry import ToolRegistry
 from .reviewer import DiffReviewer
 from .runtime import Pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 from .skills import SkillCatalog
 from .tools import WorkspaceTools
-from .tracing import JsonlTraceSink, load_trace, render_trace
+from .tracing import JsonlTraceSink, load_trace, redact, render_trace
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -117,6 +123,11 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--max-chars", type=int, default=20_000)
         if action in {"create", "diff", "patch", "list"}:
             sub.add_argument("--json", action="store_true")
+    doctor = subparsers.add_parser("doctor", help="Check workspace, provider, and Docker readiness")
+    doctor.add_argument("--workspace", default=None)
+    doctor.add_argument("--json", action="store_true")
+    providers = subparsers.add_parser("providers", help="List built-in API provider presets")
+    providers.add_argument("--json", action="store_true")
     validate_suite = subparsers.add_parser("validate-suite", help="Validate an execution task suite directory")
     validate_suite.add_argument("directory", type=Path)
     validate_suite.add_argument("--json", action="store_true")
@@ -280,6 +291,59 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(packet.text)
             return 0
+        if args.command == "providers":
+            presets = [
+                {
+                    "name": name,
+                    "kind": preset.kind,
+                    "base_url": preset.base_url,
+                    "api_key_env": preset.api_key_env,
+                    "requires_api_key": preset.requires_api_key,
+                }
+                for name, preset in sorted(PROVIDER_PRESETS.items())
+            ]
+            if args.json:
+                print(json.dumps(presets, indent=2, sort_keys=True))
+            else:
+                for item in presets:
+                    key = item["api_key_env"] or "-"
+                    print(f"{item['name']} kind={item['kind']} key={key} url={item['base_url']}")
+            return 0
+        if args.command == "doctor":
+            python_ok = sys.version_info >= (3, 11)
+            workspace_ok = Path(workspace).is_dir()
+            provider_name = settings.provider
+            provider_ok = True
+            provider_error = None
+            if provider_name not in {"none", "dry-run"}:
+                try:
+                    create_provider_from_env(provider_name, os.environ)
+                except (ValueError, ProviderError) as exc:
+                    provider_ok = False
+                    provider_error = redact(str(exc), 500)
+            payload = {
+                "python_ok": python_ok,
+                "workspace": workspace,
+                "workspace_ok": workspace_ok,
+                "provider": provider_name,
+                "provider_ok": provider_ok,
+                "provider_error": provider_error,
+                "docker_available": shutil.which("docker") is not None,
+            }
+            if args.json:
+                print(json.dumps(payload, indent=2, sort_keys=True))
+            else:
+                print(f"python: {'ok' if python_ok else 'unsupported'}")
+                print(f"workspace: {'ok' if workspace_ok else 'missing'} ({workspace})")
+                print(
+                    f"provider: {provider_name} "
+                    + ("ok" if provider_ok else f"error: {provider_error}")
+                )
+                print(
+                    "docker: "
+                    + ("available" if payload["docker_available"] else "unavailable")
+                )
+            return 0 if python_ok and workspace_ok and provider_ok else 1
         if args.command == "validate-suite":
             tasks = load_execution_tasks(args.directory)
             payload = {
@@ -324,36 +388,36 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 list_payload = [
                     {
-                        "checkpoint_id": item.checkpoint_id,
-                        "manifest_path": str(item.manifest_path),
-                        "file_count": item.file_count,
-                        "total_bytes": item.total_bytes,
+                        "checkpoint_id": checkpoint_item.checkpoint_id,
+                        "manifest_path": str(checkpoint_item.manifest_path),
+                        "file_count": checkpoint_item.file_count,
+                        "total_bytes": checkpoint_item.total_bytes,
                     }
-                    for item in checkpoints
+                    for checkpoint_item in checkpoints
                 ]
                 if args.json:
                     print(json.dumps(list_payload, indent=2, sort_keys=True))
                 else:
-                    for item in checkpoints:
+                    for checkpoint_item in checkpoints:
                         print(
-                            f"{item.checkpoint_id} files={item.file_count} "
-                            f"bytes={item.total_bytes}"
+                            f"{checkpoint_item.checkpoint_id} files={checkpoint_item.file_count} "
+                            f"bytes={checkpoint_item.total_bytes}"
                         )
                 return 0
             if args.checkpoint_command == "create":
-                created = cp.create()
+                created_cp = cp.create()
                 payload = {
-                    "checkpoint_id": created.checkpoint_id,
-                    "manifest_path": str(created.manifest_path),
-                    "file_count": created.file_count,
-                    "total_bytes": created.total_bytes,
+                    "checkpoint_id": created_cp.checkpoint_id,
+                    "manifest_path": str(created_cp.manifest_path),
+                    "file_count": created_cp.file_count,
+                    "total_bytes": created_cp.total_bytes,
                 }
                 if args.json:
                     print(json.dumps(payload, indent=2, sort_keys=True))
                 else:
                     print(
-                        f"created {created.checkpoint_id} files={created.file_count} "
-                        f"bytes={created.total_bytes}"
+                        f"created {created_cp.checkpoint_id} files={created_cp.file_count} "
+                        f"bytes={created_cp.total_bytes}"
                     )
                 return 0
             if args.checkpoint_command == "diff":

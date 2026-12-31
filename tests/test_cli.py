@@ -801,3 +801,38 @@ def test_cli_validate_execution_suite(tmp_path, capsys) -> None:
     (broken / "task.json").write_text(json.dumps({"task_id": "bad", "prompt": "x"}), encoding="utf-8")
     assert main(["validate-suite", str(tmp_path / "broken")]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_doctor_reports_environment(tmp_path, capsys, monkeypatch) -> None:
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "none")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    assert main(["doctor", "--workspace", str(workspace), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["python_ok"] is True
+    assert payload["workspace_ok"] is True
+    assert payload["provider"] == "none"
+    assert payload["provider_ok"] is True
+    assert "docker_available" in payload
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "unknown-provider")
+    assert main(["doctor", "--workspace", str(workspace), "--json"]) == 1
+    failed = json.loads(capsys.readouterr().out)
+    assert failed["provider_ok"] is False
+    assert "unsupported provider" in failed["provider_error"]
+
+    assert main(["doctor", "--workspace", str(tmp_path / "missing"), "--json"]) == 1
+    missing = json.loads(capsys.readouterr().out)
+    assert missing["workspace_ok"] is False
+
+
+def test_cli_providers_lists_presets(capsys) -> None:
+    assert main(["providers", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    names = {item["name"] for item in payload}
+    assert {"openai", "anthropic", "gemini", "deepseek", "openrouter", "ollama"} <= names
+    openai = next(item for item in payload if item["name"] == "openai")
+    assert openai["kind"] == "openai"
+    assert openai["requires_api_key"] is True
+    assert main(["providers"]) == 0
+    assert "openai" in capsys.readouterr().out
