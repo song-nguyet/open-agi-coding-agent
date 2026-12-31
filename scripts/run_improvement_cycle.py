@@ -6,21 +6,30 @@ import argparse
 import os
 from pathlib import Path
 
+from agi_coding_agent.context import ContextAssembler
 from agi_coding_agent.execution import agent_solver, load_execution_tasks
 from agi_coding_agent.improvement import ImprovementCycle
+from agi_coding_agent.index import RepositoryIndex
+from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.sandbox import DockerSandbox
 from agi_coding_agent.self_improve import PromotionApproval
+from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.trajectory import TrajectoryStore
 
 
-def _solver(provider_name: str, model: str | None, policy: Policy):
+def _solver(provider_name: str, model: str | None, policy: Policy, context_provider=None):
     env = dict(os.environ)
     if model:
         env["AGI_MODEL_NAME"] = model
     provider = create_provider_from_env(provider_name, env)
-    return agent_solver(provider, policy=policy, sandbox_factory=DockerSandbox)
+    return agent_solver(
+        provider,
+        policy=policy,
+        sandbox_factory=DockerSandbox,
+        context_provider=context_provider,
+    )
 
 
 def main() -> int:
@@ -38,6 +47,10 @@ def main() -> int:
     parser.add_argument("--approval-operator", default=None)
     parser.add_argument("--approval-fingerprint", default=None)
     parser.add_argument("--skills-dir", type=Path, default=None)
+    parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL for context")
+    parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context")
+    parser.add_argument("--build-index", action="store_true", help="Build a repository index for context")
+    parser.add_argument("--context-workspace", type=Path, default=Path("."))
     parser.add_argument("--output", type=Path, default=Path("build/improvement-cycle.json"))
     args = parser.parse_args()
     tasks = load_execution_tasks(args.suite)
@@ -49,6 +62,31 @@ def main() -> int:
         if not args.approval_operator or not args.approval_fingerprint:
             raise SystemExit("error: approval requires both operator and fingerprint")
         approval = PromotionApproval(args.approval_fingerprint, args.approval_operator)
+    context_provider = None
+    memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
+    skill_catalog = (
+        SkillCatalog(args.skills_dir)
+        if args.skills_dir is not None and args.skills_dir.is_dir()
+        else None
+    )
+    repository_index = None
+    if args.index_file is not None:
+        repository_index = RepositoryIndex.load(args.index_file)
+    elif args.build_index:
+        repository_index = RepositoryIndex.build(args.context_workspace)
+    if (
+        memory_store is not None
+        or skill_catalog is not None
+        or repository_index is not None
+    ):
+        assembler = ContextAssembler(
+            memory_store=memory_store,
+            skill_catalog=skill_catalog,
+            repository_index=repository_index,
+        )
+        context_provider = lambda prompt: assembler.build(
+            prompt, args.context_workspace
+        ).text
     cycle = ImprovementCycle(
         TrajectoryStore(args.trajectory),
         tasks,
@@ -56,8 +94,18 @@ def main() -> int:
     )
     try:
         result = cycle.run(
-            baseline_solver=_solver(args.baseline_provider, args.baseline_model, policy),
-            candidate_solver=_solver(args.candidate_provider, args.candidate_model, policy),
+            baseline_solver=_solver(
+                args.baseline_provider,
+                args.baseline_model,
+                policy,
+                context_provider,
+            ),
+            candidate_solver=_solver(
+                args.candidate_provider,
+                args.candidate_model,
+                policy,
+                context_provider,
+            ),
             baseline_id=args.baseline_provider,
             candidate_id=args.candidate_provider,
             experiment_id="improvement-cycle",
