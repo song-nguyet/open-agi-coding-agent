@@ -10,7 +10,7 @@ from .policy import Policy
 from .registry import ToolRegistry, ToolSpec
 from .repository import PatchTool, RepositoryReader, SearchHit
 from .sandbox import SandboxResult
-from .symbols import SymbolIndex
+from .symbols import SymbolIndex, find_references
 from .tools import ShellResult
 
 MAX_SEARCH_OUTPUT_CHARS = 8_000
@@ -203,6 +203,21 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
         )
         registry.register(
             ToolSpec(
+                "find_references",
+                "read",
+                "Find Python name/attribute references by literal name.",
+                _object_schema(
+                    {
+                        "name": {"type": "string"},
+                        "max_results": {"type": "integer", "minimum": 1, "maximum": 100},
+                    },
+                    ["name"],
+                ),
+            ),
+            lambda args: _find_references(tools, args),
+        )
+        registry.register(
+            ToolSpec(
                 "apply_patch",
                 "write",
                 "Apply a strict unified diff atomically inside the workspace.",
@@ -338,6 +353,23 @@ def _find_symbol(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
         f"{item.path}:{item.line}-{item.end_line} {item.kind} "
         f"{item.qualified_name} {item.signature}"
         for item in results
+    )
+
+
+def _find_references(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    name = _string_arg(args, "name")
+    max_results = args.get("max_results", 50)
+    if (
+        isinstance(max_results, bool)
+        or not isinstance(max_results, int)
+        or not 1 <= max_results <= 100
+    ):
+        raise ToolArgumentError("max_results must be an integer between 1 and 100")
+    results = find_references(tools.workspace, name, max_results=max_results)
+    if not results:
+        return "no references"
+    return "\n".join(
+        f"{item.path}:{item.line} {item.kind} {item.context}" for item in results
     )
 
 

@@ -89,6 +89,7 @@
 - Added Python AST `SymbolIndex`, `find_symbol` tool, and CLI `symbols` query command.
 - Integrated symbol search into `ContextAssembler` and CLI `run`/`context` via `--symbols`, including return annotations in signatures.
 - Added heuristic prompt-injection scanner, CLI `scan-injection`, and `context --scan-injection` findings.
+- Added AST reference lookup (`find_references`), extended tool, and CLI `symbols --references`.
 
 ## 0.1.0-dev0
 
