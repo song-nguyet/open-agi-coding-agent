@@ -91,6 +91,7 @@
 - Integrated symbol search into `ContextAssembler` and CLI `run`/`context` via `--symbols`, including return annotations in signatures.
 - Added heuristic prompt-injection scanner, CLI `scan-injection`, and `context --scan-injection` findings.
 - Added AST reference lookup (`find_references`), extended tool, and CLI `symbols --references`.
+- Added Python import graph (`ImportGraph`), cycle detection, validated persistence, and CLI `imports`.
 
 ## 0.1.0-dev0
 
