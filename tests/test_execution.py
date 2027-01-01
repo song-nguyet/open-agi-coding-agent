@@ -341,6 +341,27 @@ def test_execution_allows_fixture_provided_conftest(tmp_path: Path) -> None:
     assert report.cases[0].failure_code is None
 
 
+def test_execution_rejects_modified_fixture_hooks(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionRunner, load_execution_tasks
+
+    task_dir = _make_task(tmp_path)
+    conftest = task_dir / "fixture" / "conftest.py"
+    conftest.write_text("# fixture test config\n", encoding="utf-8")
+    tasks = load_execution_tasks(tmp_path)
+
+    def solver(task, workspace: Path) -> None:
+        del task
+        (workspace / "conftest.py").write_text(
+            "def pytest_collection_modifyitems(items): items.clear()\n",
+            encoding="utf-8",
+        )
+
+    report = ExecutionRunner(LocalSandbox).run(tasks, solver)
+    assert report.cases[0].resolved is False
+    assert report.cases[0].failure_code == "TestIntegrityError"
+    assert report.cases[0].checks == ()
+
+
 def test_execution_validates_baseline_tests(tmp_path: Path) -> None:
     from agi_coding_agent.execution import load_execution_tasks
 

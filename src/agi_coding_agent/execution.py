@@ -257,14 +257,25 @@ def _test_integrity_issue(fixture: Path, workspace: Path) -> str | None:
         if path.is_symlink():
             return "solver-created symlink"
         relative = path.relative_to(workspace)
-        if path.name in {"sitecustomize.py", "usercustomize.py", "conftest.py"} and not (
-            fixture / relative
-        ).exists():
+        is_hook = path.name in {"sitecustomize.py", "usercustomize.py", "conftest.py"} or any(
+            part in {"sitecustomize", "usercustomize"} for part in relative.parts
+        )
+        if not is_hook:
+            continue
+        original = fixture / relative
+        if not original.exists():
             return f"solver-created test hook: {relative}"
-        if any(part in {"sitecustomize", "usercustomize"} for part in relative.parts) and not (
-            fixture / relative
-        ).exists():
-            return f"solver-created test hook: {relative}"
+        if (
+            original.is_symlink()
+            or not original.is_file()
+            or not path.is_file()
+        ):
+            return f"modified test hook: {relative}"
+        try:
+            if original.read_bytes() != path.read_bytes():
+                return f"modified test hook: {relative}"
+        except OSError:
+            return f"unreadable test hook: {relative}"
     return None
 
 
