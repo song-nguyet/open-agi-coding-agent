@@ -15,7 +15,7 @@ from .checkpoint import WorkspaceCheckpoint
 from .coding_tools import WorkspaceToolset, workspace_registry
 from .comparison import compare_execution_reports, load_execution_report, render_comparison
 from .config import ConfigurationError, Settings
-from .context import ContextAssembler
+from .context import ContextAssembler, format_context_warnings
 from .execution import load_execution_tasks
 from .github_draft import IssueInput, preview_from_issue
 from .imports import ImportGraph
@@ -366,20 +366,8 @@ def main(argv: list[str] | None = None) -> int:
                     scan_for_secrets=args.scan_secrets,
                     denied_paths=denied_patterns,
                 ).build(args.prompt, Path(workspace))
-                for secret_finding in packet.secret_findings:
-                    print(
-                        f"warning: secret token {secret_finding.kind} "
-                        f"in context line {secret_finding.line}: {secret_finding.excerpt}",
-                        file=sys.stderr,
-                    )
-                for finding in packet.injection_findings:
-                    print(
-                        "warning: prompt injection pattern "
-                        f"{finding.category}/{finding.pattern_id} "
-                        f"in {finding.source}:{finding.line}: "
-                        f"{finding.excerpt}",
-                        file=sys.stderr,
-                    )
+                for warning in format_context_warnings(packet):
+                    print(warning, file=sys.stderr)
                 if has_context_sources and packet.text:
                     prompt = f"{args.prompt}\n\n{packet.text}"
             pricing = None

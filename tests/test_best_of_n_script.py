@@ -85,4 +85,5 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
     assert "app.py" in text
     assert "secret.py" not in text
     assert output.read_text(encoding="utf-8") == "{}"
+    assert seen["policy"].denied_paths == ("secret*",)
     capsys.readouterr()
