@@ -48,6 +48,7 @@ def main() -> int:
     parser.add_argument("--trajectory", type=Path, required=True)
     parser.add_argument("--suite", type=Path, default=Path("evals/execution"))
     parser.add_argument("--baseline-provider", required=True)
+    parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--candidate-provider", required=True)
     parser.add_argument("--baseline-model", default=None)
     parser.add_argument("--candidate-model", default=None)
@@ -61,7 +62,6 @@ def main() -> int:
     parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL for context")
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context")
-    parser.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     parser.add_argument("--symbols", action="store_true")
     parser.add_argument("--imports", action="store_true")
     parser.add_argument("--scan-injection", action="store_true")
@@ -76,7 +76,7 @@ def main() -> int:
     tasks = load_execution_tasks(args.suite)
     if not tasks:
         raise SystemExit("error: execution suite is empty")
-    policy = Policy(allow_write=True, allow_shell=True)
+    policy = Policy(allow_write=True, allow_shell=True, denied_paths=tuple(args.deny_path))
     approval = None
     if args.approval_operator is not None or args.approval_fingerprint is not None:
         if not args.approval_operator or not args.approval_fingerprint:

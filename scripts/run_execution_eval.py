@@ -61,7 +61,7 @@ def main() -> int:
     tasks = load_execution_tasks(args.suite)
     if not tasks:
         raise ValueError("execution suite is empty")
-    policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
+    policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell, denied_paths=tuple(args.deny_path))
     pricing = None
     if args.price_input_per_million is not None or args.price_output_per_million is not None:
         if args.price_input_per_million is None or args.price_output_per_million is None:

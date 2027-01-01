@@ -36,6 +36,7 @@ def main() -> int:
     parser.add_argument("--check", action="append", choices=sorted(CHECKS), default=[])
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--max-steps", type=int, default=8)
+    parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--output", type=Path, default=Path("build/best-of-n-result.json"))
     parser.add_argument("--trace", type=Path, default=None)
     parser.add_argument("--sandbox-image", default="python:3.11-slim")
@@ -48,7 +49,6 @@ def main() -> int:
     parser.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory for context")
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
-    parser.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     parser.add_argument("--symbols", action="store_true")
     parser.add_argument("--imports", action="store_true")
     parser.add_argument("--scan-injection", action="store_true")
@@ -59,7 +59,7 @@ def main() -> int:
         Policy(denied_paths=denied_patterns)
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
-    policy = Policy(allow_write=True, allow_shell=True)
+    policy = Policy(allow_write=True, allow_shell=True, denied_paths=tuple(args.deny_path))
     try:
         pricing, max_cost_usd = resolve_pricing(
             args.price_input_per_million,
