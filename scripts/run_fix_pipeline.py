@@ -50,6 +50,7 @@ def main() -> int:
     parser.add_argument("--sandbox-image", default="python:3.11-slim")
     parser.add_argument("--max-context-chars", type=int, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
+    parser.add_argument("--max-total-cost-usd", type=float, default=None)
     parser.add_argument("--price-input-per-million", type=float, default=None)
     parser.add_argument("--price-output-per-million", type=float, default=None)
     args = parser.parse_args()
@@ -92,6 +93,7 @@ def main() -> int:
             create_provider_from_env(args.review_provider, review_env),
             pricing=pricing,
             max_cost_usd=max_cost_usd,
+            max_total_cost_usd=args.max_total_cost_usd,
         )
     with tempfile.TemporaryDirectory(prefix="agi-pipeline-checkpoints-") as temporary:
         try:
@@ -111,6 +113,7 @@ def main() -> int:
                 sandbox_factory=docker_sandbox_factory(args.sandbox_image),
                 pricing=pricing,
                 max_cost_usd=max_cost_usd,
+                max_total_cost_usd=args.max_total_cost_usd,
                 max_context_chars=args.max_context_chars,
             )
             result = pipeline.run()

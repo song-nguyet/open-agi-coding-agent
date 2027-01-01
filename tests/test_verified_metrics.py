@@ -91,3 +91,43 @@ def test_verified_runner_budget_failure_and_validation(tmp_path: Path) -> None:
             verify_commands=[VerifyCommand("noop", ("python", "-c", "pass"))],
             max_cost_usd=0.1,
         )
+
+
+def test_verified_runner_enforces_total_retry_cost_cap(tmp_path: Path) -> None:
+    ws = _setup(tmp_path)
+    runner = VerifiedCodingRunner(
+        workspace=ws,
+        provider=DoneProvider(),
+        policy=_policy(),
+        checkpoints_dir=tmp_path / "cp",
+        verify_commands=[VerifyCommand("fail", ("python", "-c", "raise SystemExit(1)"))],
+        sandbox_factory=LocalSandbox,
+        pricing=Pricing(1.0, 2.0),
+        max_cost_usd=1.0,
+        max_total_cost_usd=0.00001,
+        max_attempts=3,
+    )
+    result = runner.run("Do work")
+    assert result.status == "failed"
+    assert result.restored is True
+    assert len(result.attempts) == 2
+    assert result.cost_usd == pytest.approx(0.000016)
+    with pytest.raises(VerifiedRunError):
+        VerifiedCodingRunner(
+            workspace=ws,
+            provider=DoneProvider(),
+            policy=_policy(),
+            checkpoints_dir=tmp_path / "cp",
+            verify_commands=[VerifyCommand("noop", ("python", "-c", "pass"))],
+            max_total_cost_usd=0.1,
+        )
+    with pytest.raises(VerifiedRunError):
+        VerifiedCodingRunner(
+            workspace=ws,
+            provider=DoneProvider(),
+            policy=_policy(),
+            checkpoints_dir=tmp_path / "cp",
+            verify_commands=[VerifyCommand("noop", ("python", "-c", "pass"))],
+            pricing=Pricing(1.0, 1.0),
+            max_total_cost_usd=0.0,
+        )

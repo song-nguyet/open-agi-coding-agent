@@ -84,6 +84,7 @@ class DraftFixPipeline:
         trace_path: Path | None = None,
         pricing: Pricing | None = None,
         max_cost_usd: float | None = None,
+        max_total_cost_usd: float | None = None,
         max_context_chars: int | None = None,
     ) -> None:
         self.issue = issue
@@ -106,6 +107,7 @@ class DraftFixPipeline:
             trace_path=trace_path,
             pricing=pricing,
             max_cost_usd=max_cost_usd,
+            max_total_cost_usd=max_total_cost_usd,
             max_context_chars=max_context_chars,
         )
 

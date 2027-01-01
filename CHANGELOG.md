@@ -106,6 +106,7 @@
 - Added optional line-range reads to the `read_file` tool with argument validation.
 - Added keyword-ranked `MemoryStore.search` and CLI `memory search`.
 - Added glob-based `Policy.denied_paths` and CLI `run --deny-path` protection.
+- Added cumulative retry cost caps (`max_total_cost_usd`).
 
 ## 0.1.0-dev0
 

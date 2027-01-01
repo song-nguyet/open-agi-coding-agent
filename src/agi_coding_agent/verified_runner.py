@@ -102,6 +102,7 @@ class VerifiedCodingRunner:
         trace_path: Path | None = None,
         pricing: Pricing | None = None,
         max_cost_usd: float | None = None,
+        max_total_cost_usd: float | None = None,
         max_context_chars: int | None = None,
     ) -> None:
         if max_attempts < 1:
@@ -111,6 +112,11 @@ class VerifiedCodingRunner:
                 raise VerifiedRunError("pricing is required when max_cost_usd is configured")
             if max_cost_usd <= 0:
                 raise VerifiedRunError("max_cost_usd must be positive")
+        if max_total_cost_usd is not None:
+            if pricing is None:
+                raise VerifiedRunError("pricing is required when max_total_cost_usd is configured")
+            if max_total_cost_usd <= 0:
+                raise VerifiedRunError("max_total_cost_usd must be positive")
         if max_context_chars is not None and max_context_chars < 1:
             raise VerifiedRunError("max_context_chars must be positive")
         commands = tuple(verify_commands)
@@ -139,6 +145,7 @@ class VerifiedCodingRunner:
         self.trace_sink = JsonlTraceSink(trace_path) if trace_path is not None else None
         self.pricing = pricing
         self.max_cost_usd = max_cost_usd
+        self.max_total_cost_usd = max_total_cost_usd
         self.max_context_chars = max_context_chars
 
     def _run_checks(self) -> tuple[VerificationCheck, ...]:
@@ -194,6 +201,10 @@ class VerifiedCodingRunner:
         attempts: list[AttemptRecord] = []
         feedback = ""
         for attempt in range(1, self.max_attempts + 1):
+            if self.max_total_cost_usd is not None:
+                spent = sum(item.cost_usd for item in attempts)
+                if spent >= self.max_total_cost_usd - 1e-12:
+                    break
             text = base_prompt
             if feedback:
                 text = (
