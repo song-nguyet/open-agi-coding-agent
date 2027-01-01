@@ -1152,3 +1152,25 @@ def test_memory_prune_expired_records(tmp_path, capsys) -> None:
     assert json.loads(capsys.readouterr().out) == {"pruned": 0}
     assert main(["memory", "prune", "--memory-file", str(memory_file)]) == 0
     assert "pruned 0" in capsys.readouterr().out
+
+
+def test_cli_trajectory_summary(tmp_path, capsys) -> None:
+    from agi_coding_agent.trajectory import TrajectoryStore, create_record
+
+    path = tmp_path / "trj.jsonl"
+    store = TrajectoryStore(path)
+    store.add(create_record(task_id="t1", provider="p", model="m", status="failed", failure_code="TimeoutError"))
+    store.add(create_record(task_id="t2", provider="p", model="m", status="passed"))
+    assert main(["trajectory", str(path), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["total"] == 2
+    assert payload["status_counts"] == {"failed": 1, "passed": 1}
+    assert payload["failure_counts"] == {"TimeoutError": 1}
+    assert main(["trajectory", str(path)]) == 0
+    text = capsys.readouterr().out
+    assert "total=2" in text
+    assert "TimeoutError=1" in text
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text("not json\n", encoding="utf-8")
+    assert main(["trajectory", str(bad)]) == 2
+    assert "error:" in capsys.readouterr().err
