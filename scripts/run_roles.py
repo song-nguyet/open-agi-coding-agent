@@ -12,7 +12,7 @@ from agi_coding_agent.context import ContextAssembler, format_context_warnings
 from agi_coding_agent.imports import ImportGraph
 from agi_coding_agent.index import RepositoryIndex
 from agi_coding_agent.memory import MemoryStore
-from agi_coding_agent.multi_agent import SequentialWorkflow
+from agi_coding_agent.multi_agent import SequentialWorkflow, compare_runs
 from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.roles import ProviderRoleRunner
@@ -62,6 +62,9 @@ def main() -> int:
     parser.add_argument("--scan-secrets", action="store_true")
     parser.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     parser.add_argument("--trace", type=Path, default=None)
+    parser.add_argument("--compare-single", action="store_true")
+    parser.add_argument("--single-role", default=None)
+    parser.add_argument("--acceptance", action="append", default=[])
     parser.add_argument("--output", type=Path, default=Path("build/roles-result.json"))
     args = parser.parse_args()
     roles = tuple(part.strip() for part in args.roles.split(",") if part.strip())
@@ -129,9 +132,22 @@ def main() -> int:
             if packet.text:
                 prompt_text = f"{args.prompt}\n\n{packet.text}"
         result = SequentialWorkflow(roles=roles).run("roles-task", prompt_text, runner)
+        comparison = None
+        if args.compare_single:
+            single_role = args.single_role or roles[0]
+            single_result = SequentialWorkflow(roles=(single_role,)).run(
+                "roles-task-single", prompt_text, runner
+            )
+            comparison = compare_runs(
+                single_result,
+                result,
+                tuple(args.acceptance),
+            )
     except ValueError as exc:
         raise SystemExit(f"error: {exc}") from exc
     payload = _payload(result)
+    if args.compare_single:
+        payload["comparison"] = comparison
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
