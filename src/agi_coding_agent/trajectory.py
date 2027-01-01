@@ -392,6 +392,46 @@ def records_from_verified_result(
     return tuple(records)
 
 
+def records_from_best_of_n_result(
+    result: Any,
+    *,
+    task_id: str,
+    provider: str,
+    model: str,
+) -> tuple[TrajectoryRecord, ...]:
+    """Convert best-of-N samples into redacted trajectory records."""
+    records: list[TrajectoryRecord] = []
+    for sample in result.samples:
+        if sample.passed:
+            status: Status = "passed"
+            failure_code = None
+        elif sample.error is not None:
+            status = "error"
+            failure_code = sample.error
+        else:
+            status = "failed"
+            failure_code = "verification_failed"
+        metadata = {
+            "attempt": str(sample.sample_index),
+            "checks": str(len(sample.checks)),
+            "restored": "true" if result.restored else "false",
+            "cost_usd": f"{sample.cost_usd:.6f}",
+        }
+        records.append(
+            create_record(
+                task_id=task_id,
+                provider=provider,
+                model=model,
+                status=status,
+                failure_code=failure_code,
+                steps=sample.steps,
+                tokens_used=sample.tokens_used,
+                metadata=metadata,
+            )
+        )
+    return tuple(records)
+
+
 @dataclass(frozen=True)
 class FailureCluster:
     failure_key: str

@@ -19,6 +19,7 @@ from agi_coding_agent.runtime import resolve_pricing
 from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.symbols import SymbolIndex
+from agi_coding_agent.trajectory import TrajectoryStore, records_from_best_of_n_result
 from agi_coding_agent.verified_runner import VerifyCommand
 
 CHECKS: dict[str, tuple[str, ...]] = {
@@ -40,6 +41,7 @@ def main() -> int:
     parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--output", type=Path, default=Path("build/best-of-n-result.json"))
     parser.add_argument("--trace", type=Path, default=None)
+    parser.add_argument("--trajectory", type=Path, default=None)
     parser.add_argument("--sandbox-image", default="python:3.11-slim")
     parser.add_argument("--max-context-chars", type=int, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
@@ -134,7 +136,18 @@ def main() -> int:
         except (BestOfNError, ValueError) as exc:
             raise SystemExit(f"error: {exc}") from exc
     result.write(args.output)
+    if args.trajectory is not None:
+        store = TrajectoryStore(args.trajectory)
+        existing = {record.record_id for record in store.records()}
+        model = os.environ.get("AGI_MODEL_NAME", "").strip() or "unknown"
+        for record in records_from_best_of_n_result(
+            result, task_id="best-of-n-task", provider=args.provider, model=model
+        ):
+            if record.record_id not in existing:
+                store.add(record)
+                existing.add(record.record_id)
     print(
+
         f"status={result.status} samples={len(result.samples)} "
         f"selected={result.selected_sample} restored={result.restored} report={args.output}"
     )

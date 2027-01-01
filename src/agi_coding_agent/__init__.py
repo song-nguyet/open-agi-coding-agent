@@ -118,6 +118,7 @@ from .trajectory import (
     TrajectoryStore,
     create_record,
     mine_failures,
+    records_from_best_of_n_result,
     records_from_execution_report,
     records_from_verified_result,
 )
@@ -272,6 +273,7 @@ __all__ = [
     "preview_from_issue",
     "promote_skill",
     "promotion_fingerprint",
+    "records_from_best_of_n_result",
     "records_from_execution_report",
     "records_from_verified_result",
     "redact_secrets",

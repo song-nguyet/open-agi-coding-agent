@@ -176,3 +176,34 @@ def test_records_from_verified_result_maps_attempts() -> None:
     assert records[0].record_id != records[1].record_id
     mining = mine_failures(tuple(records), min_support=1)
     assert mining.failed_records == 2
+
+
+def test_records_from_best_of_n_result_maps_samples() -> None:
+    from agi_coding_agent.best_of_n import BestOfNResult, SampleOutcome
+    from agi_coding_agent.trajectory import records_from_best_of_n_result
+
+    result = BestOfNResult(
+        1,
+        "failed",
+        2,
+        None,
+        (
+            SampleOutcome(1, False, (), "AgentRunError", 2, 4, 0.00001),
+            SampleOutcome(2, False, (), None, 1, 2, 0.0),
+        ),
+        True,
+        3,
+        6,
+        0.00001,
+    )
+    records = records_from_best_of_n_result(
+        result, task_id="task-b", provider="p", model="m"
+    )
+    assert len(records) == 2
+    assert [record.status for record in records] == ["error", "failed"]
+    assert records[0].failure_code == "AgentRunError"
+    assert records[1].failure_code == "verification_failed"
+    assert dict(records[0].metadata)["attempt"] == "1"
+    assert dict(records[0].metadata)["restored"] == "true"
+    assert records[1].tokens_used == 2
+    assert records[0].record_id != records[1].record_id
