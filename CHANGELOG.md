@@ -160,6 +160,7 @@
 - Reject empty execution suites in CLI `validate-suite`.
 - Added baseline report comparison and regression gating to `run_execution_eval.py`.
 - Added `--output` file support to CLI `context`.
+- Redacted secret token defaults in indexed symbol signatures.
 
 ## 0.1.0-dev0
 
