@@ -40,6 +40,7 @@ def main() -> int:
     parser.add_argument("--check", action="append", choices=sorted(CHECKS), default=[])
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--max-steps", type=int, default=8)
+    parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--checkpoints-dir", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=Path("build/verified-result.json"))
     parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
@@ -59,7 +60,7 @@ def main() -> int:
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
-    policy = Policy(allow_write=True, allow_shell=True)
+    policy = Policy(allow_write=True, allow_shell=True, denied_paths=tuple(args.deny_path))
     try:
         pricing, max_cost_usd = resolve_pricing(
             args.price_input_per_million,

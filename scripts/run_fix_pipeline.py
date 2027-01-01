@@ -40,6 +40,7 @@ def main() -> int:
     parser.add_argument("--body", default="")
     parser.add_argument("--workspace", type=Path, default=Path("."))
     parser.add_argument("--provider", default="none")
+    parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--check", action="append", choices=sorted(CHECKS), default=[])
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--output", type=Path, default=Path("build/fix-pipeline-result.json"))
@@ -63,7 +64,7 @@ def main() -> int:
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
-    policy = Policy(allow_write=True, allow_shell=True)
+    policy = Policy(allow_write=True, allow_shell=True, denied_paths=tuple(args.deny_path))
     context_provider = None
     memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
     skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None

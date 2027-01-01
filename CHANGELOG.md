@@ -130,6 +130,7 @@
 - Added single-vs-multi role comparison (`--compare-single`, `--acceptance`) to `run_roles.py`.
 - Added `checkpoint restore --dry-run` preview.
 - Added `ProviderRoleRunner(metrics_callback=...)` and per-role cost metrics in `run_roles.py`.
+- Added `--deny-path` policy support to workflow and eval scripts.
 
 ## 0.1.0-dev0
 

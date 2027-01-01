@@ -38,6 +38,7 @@ def main() -> int:
     parser.add_argument("--max-steps", type=int, default=8)
     parser.add_argument("--allow-write", action="store_true", help="Grant workspace write tool")
     parser.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tool")
+    parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--fail-on-failure", action="store_true")
     parser.add_argument("--sandbox-image", default="python:3.11-slim")
     parser.add_argument("--max-context-chars", type=int, default=None)
@@ -61,7 +62,7 @@ def main() -> int:
     tasks = load_execution_tasks(args.suite)
     if not tasks:
         raise ValueError("execution suite is empty")
-    policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell)
+    policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell, denied_paths=tuple(args.deny_path))
     pricing = None
     if args.price_input_per_million is not None or args.price_output_per_million is not None:
         if args.price_input_per_million is None or args.price_output_per_million is None:
