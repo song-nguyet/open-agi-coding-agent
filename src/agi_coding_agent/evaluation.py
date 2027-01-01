@@ -14,6 +14,9 @@ class EvaluationError(ValueError):
     """Raised when an evaluation task payload is malformed."""
 
 
+MAX_TASK_BYTES = 1_000_000
+
+
 @dataclass(frozen=True)
 class EvaluationTask:
     task_id: str
@@ -75,7 +78,16 @@ def load_tasks(directory: Path) -> tuple[EvaluationTask, ...]:
     tasks: list[EvaluationTask] = []
     seen: set[str] = set()
     for path in sorted(directory.glob("*.json")):
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        if path.is_symlink() or not path.is_file():
+            raise EvaluationError(f"{path.name} must be a regular file")
+        try:
+            if path.stat().st_size > MAX_TASK_BYTES:
+                raise EvaluationError(f"{path.name} exceeds size limit")
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except EvaluationError:
+            raise
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise EvaluationError(f"{path.name} is unreadable or invalid JSON") from exc
         if not isinstance(payload, dict):
             raise EvaluationError(f"{path.name} must contain a JSON object")
         task = EvaluationTask.from_dict(payload)

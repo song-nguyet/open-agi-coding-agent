@@ -23,6 +23,7 @@ from .tools import WorkspaceTools
 from .tracing import EventSink, redact
 
 MAX_CHECK_OUTPUT_CHARS = 2_000
+MAX_TASK_BYTES = 1_000_000
 
 
 class SandboxRunner(Protocol):
@@ -184,7 +185,16 @@ def load_execution_tasks(directory: Path) -> tuple[ExecutionTask, ...]:
     tasks: list[ExecutionTask] = []
     seen: set[str] = set()
     for path in sorted(directory.glob("*/task.json")):
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        if path.is_symlink() or not path.is_file():
+            raise EvaluationError(f"{path.name} must be a regular file")
+        try:
+            if path.stat().st_size > MAX_TASK_BYTES:
+                raise EvaluationError(f"{path.name} exceeds size limit")
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except EvaluationError:
+            raise
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise EvaluationError(f"{path.name} is unreadable or invalid JSON") from exc
         if not isinstance(payload, dict):
             raise EvaluationError(f"{path.name} must contain a JSON object")
         task = ExecutionTask.from_dict(payload, path.parent)

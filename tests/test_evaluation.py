@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -35,5 +36,23 @@ def test_evaluation_task_rejects_boolean_budget() -> None:
 
 def test_load_tasks_rejects_non_object_with_value_error(tmp_path: Path) -> None:
     (tmp_path / "bad.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_tasks(tmp_path)
+
+
+def test_load_tasks_rejects_symlinks_and_oversized_files(tmp_path: Path, monkeypatch) -> None:
+    from agi_coding_agent import evaluation
+
+    real = tmp_path / "real.json"
+    real.write_text(
+        json.dumps({"task_id": "a", "prompt": "x", "acceptance": ["ok"]}),
+        encoding="utf-8",
+    )
+    link_dir = tmp_path / "links"
+    link_dir.mkdir()
+    (link_dir / "a.json").symlink_to(real)
+    with pytest.raises(ValueError):
+        load_tasks(link_dir)
+    monkeypatch.setattr(evaluation, "MAX_TASK_BYTES", 10)
     with pytest.raises(ValueError):
         load_tasks(tmp_path)

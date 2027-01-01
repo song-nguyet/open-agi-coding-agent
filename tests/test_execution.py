@@ -376,3 +376,23 @@ def test_execution_validates_baseline_tests(tmp_path: Path) -> None:
     task_file.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError):
         load_execution_tasks(tmp_path)
+
+
+def test_load_execution_tasks_rejects_symlink_and_oversized_task_json(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from agi_coding_agent import execution
+    from agi_coding_agent.execution import load_execution_tasks
+
+    task_dir = _make_task(tmp_path)
+    real = tmp_path / "real-task.json"
+    real.write_text((task_dir / "task.json").read_text(encoding="utf-8"), encoding="utf-8")
+    (task_dir / "task.json").unlink()
+    (task_dir / "task.json").symlink_to(real)
+    with pytest.raises(ValueError):
+        load_execution_tasks(tmp_path)
+    (task_dir / "task.json").unlink()
+    (task_dir / "task.json").write_text(real.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(execution, "MAX_TASK_BYTES", 10)
+    with pytest.raises(ValueError):
+        load_execution_tasks(tmp_path)

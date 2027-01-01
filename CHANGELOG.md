@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hardened benchmark and execution task loaders against symlinked, non-regular, oversized, or invalid task JSON files.
 - Made `RepositoryReader` report missing workspaces as `ValueError` so CLI `files`/`search` return a clean error instead of a traceback.
 - Bounded trajectory and memory-candidate file reads with size checks and symlink/non-regular-file rejection.
 - Bounded trace log loading with a size limit before parsing JSONL events.
