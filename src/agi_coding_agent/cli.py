@@ -53,6 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("prompt", help="Coding task to plan")
     plan.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
     plan.add_argument("--json", action="store_true", help="Emit structured JSON")
+    plan.add_argument("--output", type=Path, default=None, help="Write plan result to a file")
     run = subparsers.add_parser("run", help="Run the bounded agent runtime")
     run.add_argument("prompt", help="Coding task to run")
     run.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
@@ -302,11 +303,15 @@ def main(argv: list[str] | None = None) -> int:
                 Task(prompt=args.prompt, workspace=workspace)
             )
             if args.json:
-                print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+                rendered_plan = json.dumps(result.to_dict(), indent=2, sort_keys=True)
             else:
-                print(result.summary)
-                for step in result.steps:
-                    print(f"{step.step_id}: {step.title}")
+                lines = [result.summary, *(f"{step.step_id}: {step.title}" for step in result.steps)]
+                rendered_plan = "\n".join(lines)
+            if args.output is not None:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(rendered_plan + "\n", encoding="utf-8")
+            else:
+                print(rendered_plan)
             return 0
         if args.command == "run":
             provider: ModelProvider | None = None
