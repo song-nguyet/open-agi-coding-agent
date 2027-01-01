@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol, cast
 
+from .imports import ImportGraph
 from .patch import apply_unified_patch
 from .policy import Policy
 from .registry import ToolRegistry, ToolSpec
@@ -203,6 +204,22 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
         )
         registry.register(
             ToolSpec(
+                "find_imports",
+                "read",
+                "Inspect internal Python import edges or cycles for a path/module.",
+                _object_schema(
+                    {
+                        "path": {"type": "string"},
+                        "module": {"type": "string"},
+                        "cycles": {"type": "boolean"},
+                    },
+                    [],
+                ),
+            ),
+            lambda args: _find_imports(tools, args),
+        )
+        registry.register(
+            ToolSpec(
                 "find_references",
                 "read",
                 "Find Python name/attribute references by literal name.",
@@ -354,6 +371,37 @@ def _find_symbol(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
         f"{item.qualified_name} {item.signature}"
         for item in results
     )
+
+
+def _find_imports(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    cycles = args.get("cycles", False)
+    if not isinstance(cycles, bool):
+        raise ToolArgumentError("cycles must be a boolean")
+    path = args.get("path")
+    if path is not None and (not isinstance(path, str) or not path):
+        raise ToolArgumentError("path must be a non-empty string")
+    module = args.get("module")
+    if module is not None and not isinstance(module, str):
+        raise ToolArgumentError("module must be a string")
+    graph = ImportGraph.build(tools.workspace)
+    if cycles:
+        found = graph.cycles()
+        if not found:
+            return "no cycles"
+        return "\n".join(" -> ".join(cycle) for cycle in found)
+    lines: list[str] = []
+    for edge in graph.edges:
+        if path is not None and edge.source_path != path and edge.target_path != path:
+            continue
+        if module is not None and module.casefold() not in edge.module.casefold():
+            continue
+        destination = edge.target_path or edge.module
+        lines.append(
+            f"{edge.source_path}:{edge.line} -> {destination} ({edge.module})"
+        )
+        if len(lines) >= 100:
+            break
+    return "\n".join(lines) if lines else "no imports"
 
 
 def _find_references(tools: WorkspaceToolset, args: dict[str, Any]) -> str:

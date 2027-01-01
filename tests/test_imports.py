@@ -83,3 +83,23 @@ def test_import_graph_save_load_and_cli(tmp_path, capsys) -> None:
     assert "pkg/a.py" in capsys.readouterr().out
     assert main(["imports", str(tmp_path / "missing")]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_find_imports_tool_in_extended_registry(tmp_path) -> None:
+    from agi_coding_agent.coding_tools import workspace_registry
+    from agi_coding_agent.policy import Policy
+    from agi_coding_agent.registry import ToolCall
+    from agi_coding_agent.tools import WorkspaceTools
+
+    ws = _workspace(tmp_path)
+    registry = workspace_registry(WorkspaceTools(ws), extended=True)
+    result = registry.invoke(
+        ToolCall("i1", "find_imports", {"path": "pkg/a.py"}), Policy()
+    )
+    assert result.ok is True
+    assert "pkg/a.py:2 -> pkg/b.py" in result.output
+    cycles = registry.invoke(ToolCall("i2", "find_imports", {"cycles": True}), Policy())
+    assert cycles.ok is True
+    assert " -> " in cycles.output
+    assert registry.invoke(ToolCall("i3", "find_imports", {"cycles": "yes"}), Policy()).ok is False
+    assert registry.invoke(ToolCall("i4", "find_imports", {"path": 1}), Policy()).ok is False
