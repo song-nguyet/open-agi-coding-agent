@@ -406,7 +406,9 @@ def _find_symbol(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
         or not 1 <= max_results <= 100
     ):
         raise ToolArgumentError("max_results must be an integer between 1 and 100")
-    index = SymbolIndex.build(tools.workspace)
+    index = SymbolIndex.build(
+        tools.workspace, denied_paths=tools.policy.denied_paths
+    )
     results = index.search(
         query,
         kinds=kinds,
@@ -462,7 +464,12 @@ def _find_references(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
         or not 1 <= max_results <= 100
     ):
         raise ToolArgumentError("max_results must be an integer between 1 and 100")
-    results = find_references(tools.workspace, name, max_results=max_results)
+    results = find_references(
+        tools.workspace,
+        name,
+        max_results=max_results,
+        denied_paths=tools.policy.denied_paths,
+    )
     if not results:
         return "no references"
     return "\n".join(
