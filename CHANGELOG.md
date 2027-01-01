@@ -118,6 +118,7 @@
 - Added `--output` persistence to CLI `symbols` and `imports`.
 - Added `MemoryStore.prune_expired` and CLI `memory prune`.
 - Added policy-gated `delete_file` tool to the extended workspace registry.
+- Added CLI `trajectory` summary command.
 
 ## 0.1.0-dev0
 

@@ -41,6 +41,7 @@ from .skills import SkillCatalog
 from .symbols import SymbolIndex, find_references
 from .tools import WorkspaceTools
 from .tracing import JsonlTraceSink, load_trace, redact, render_trace
+from .trajectory import TrajectoryStore
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -94,6 +95,9 @@ def build_parser() -> argparse.ArgumentParser:
     draft.add_argument("head", help="Already-pushed branch name")
     draft.add_argument("--base", default="main")
     draft.add_argument("--body", default="")
+    trajectory = subparsers.add_parser("trajectory", help="Summarize a redacted trajectory JSONL store")
+    trajectory.add_argument("path", type=Path)
+    trajectory.add_argument("--json", action="store_true")
     trace = subparsers.add_parser("trace", help="Display a redacted JSONL trace log")
     trace.add_argument("path", help="Path to a JSONL trace file")
     trace.add_argument("--limit", type=int, default=1000, help="Maximum number of events")
@@ -849,6 +853,24 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 for manifest in manifests:
                     print(f"{manifest.skill_id} v{manifest.version}: {manifest.summary}")
+            return 0
+        if args.command == "trajectory":
+            trajectory_summary = TrajectoryStore(args.path).summary()
+            if args.json:
+                print(json.dumps(trajectory_summary, indent=2, sort_keys=True))
+            else:
+                statuses = ", ".join(
+                    f"{name}={count}"
+                    for name, count in trajectory_summary["status_counts"].items()
+                )
+                failures = ", ".join(
+                    f"{name}={count}"
+                    for name, count in trajectory_summary["failure_counts"].items()
+                )
+                print(
+                    f"total={trajectory_summary['total']} statuses=[{statuses}] "
+                    f"failures=[{failures}]"
+                )
             return 0
         if args.command == "trace":
             events = load_trace(Path(args.path), limit=args.limit)
