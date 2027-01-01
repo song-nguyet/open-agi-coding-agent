@@ -113,3 +113,20 @@ def test_cli_imports_can_save_graph(tmp_path, capsys) -> None:
     assert main(["imports", str(ws), "--output", str(out)]) == 0
     capsys.readouterr()
     assert ImportGraph.load(out) == ImportGraph.build(ws)
+
+
+def test_import_graph_load_rejects_symlink_and_oversized_file(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from agi_coding_agent import imports as imports_module
+
+    ws = _workspace(tmp_path)
+    path = tmp_path / "graph.json"
+    ImportGraph.build(ws).save(path)
+    link = tmp_path / "link.json"
+    link.symlink_to(path)
+    with pytest.raises(ImportGraphError):
+        ImportGraph.load(link)
+    monkeypatch.setattr(imports_module, "MAX_IMPORT_GRAPH_BYTES", 10)
+    with pytest.raises(ImportGraphError):
+        ImportGraph.load(path)

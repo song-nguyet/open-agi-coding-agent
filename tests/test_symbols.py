@@ -262,3 +262,20 @@ def test_symbol_index_redacts_secret_defaults(tmp_path: Path) -> None:
     assert fake not in symbol.signature
     assert "[REDACTED]" in symbol.signature
     assert fake not in json.dumps(index.to_dict())
+
+
+def test_symbol_index_load_rejects_symlink_and_oversized_file(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from agi_coding_agent import symbols as symbols_module
+
+    ws = _workspace(tmp_path)
+    path = tmp_path / "symbols.json"
+    SymbolIndex.build(ws).save(path)
+    link = tmp_path / "link.json"
+    link.symlink_to(path)
+    with pytest.raises(SymbolIndexError):
+        SymbolIndex.load(link)
+    monkeypatch.setattr(symbols_module, "MAX_SYMBOL_INDEX_BYTES", 10)
+    with pytest.raises(SymbolIndexError):
+        SymbolIndex.load(path)

@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 _IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+MAX_IMPORT_GRAPH_BYTES = 16_000_000
 
 
 class ImportGraphError(ValueError):
@@ -228,9 +229,15 @@ class ImportGraph:
 
     @classmethod
     def load(cls, path: Path) -> ImportGraph:
+        if path.is_symlink() or not path.is_file():
+            raise ImportGraphError("import graph file must be a regular file")
         try:
+            if path.stat().st_size > MAX_IMPORT_GRAPH_BYTES:
+                raise ImportGraphError("import graph file exceeds size limit")
             payload = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except ImportGraphError:
+            raise
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ImportGraphError("import graph file is invalid") from exc
         if not isinstance(payload, dict):
             raise ImportGraphError("import graph must be a JSON object")

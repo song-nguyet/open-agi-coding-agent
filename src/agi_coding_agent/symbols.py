@@ -13,6 +13,7 @@ from .tracing import redact
 
 Kind = Literal["class", "function", "method"]
 VALID_KINDS = {"class", "function", "method"}
+MAX_SYMBOL_INDEX_BYTES = 24_000_000
 _IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 
 
@@ -324,9 +325,15 @@ class SymbolIndex:
 
     @classmethod
     def load(cls, path: Path) -> SymbolIndex:
+        if path.is_symlink() or not path.is_file():
+            raise SymbolIndexError("symbol index file must be a regular file")
         try:
+            if path.stat().st_size > MAX_SYMBOL_INDEX_BYTES:
+                raise SymbolIndexError("symbol index file exceeds size limit")
             payload = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except SymbolIndexError:
+            raise
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise SymbolIndexError("symbol index file is invalid") from exc
         if not isinstance(payload, dict):
             raise SymbolIndexError("symbol index must be a JSON object")

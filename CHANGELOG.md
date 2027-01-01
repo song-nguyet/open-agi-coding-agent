@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Bounded repository-index, symbol-index, and import-graph loaders with size limits and symlink/non-regular-file rejection.
 - Bounded provider HTTP response bodies with a 2 MB size limit before JSON parsing.
 - Hardened `SkillManifest.load` to reject symlinks/non-regular files and normalize read/decode failures to `ValueError`.
 - Redacted and bounded completed provider responses in `AgentResult.summary` and `runtime.result_to_dict`.

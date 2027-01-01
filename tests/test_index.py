@@ -117,3 +117,18 @@ def test_context_assembler_includes_index_snippets(tmp_path: Path) -> None:
     assert "unique_needle" in packet.text
     empty = ContextAssembler(repository_index=index).build("zzzz_no_match", ws)
     assert empty.index_refs == ()
+
+
+def test_index_load_rejects_symlink_and_oversized_file(tmp_path: Path, monkeypatch) -> None:
+    from agi_coding_agent import index as index_module
+
+    ws = _workspace(tmp_path)
+    path = tmp_path / "index.json"
+    RepositoryIndex.build(ws).save(path)
+    link = tmp_path / "link.json"
+    link.symlink_to(path)
+    with pytest.raises(RepositoryIndexError):
+        RepositoryIndex.load(link)
+    monkeypatch.setattr(index_module, "MAX_INDEX_BYTES", 10)
+    with pytest.raises(RepositoryIndexError):
+        RepositoryIndex.load(path)

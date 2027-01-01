@@ -16,6 +16,7 @@ _TOKEN = re.compile(r"[A-Za-z0-9_]+")
 _IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 SCHEMA_VERSION = 1
 MAX_EXCERPT_CHARS = 2_000
+MAX_INDEX_BYTES = 16_000_000
 
 
 class RepositoryIndexError(ValueError):
@@ -209,9 +210,15 @@ class RepositoryIndex:
 
     @classmethod
     def load(cls, path: Path) -> RepositoryIndex:
+        if path.is_symlink() or not path.is_file():
+            raise RepositoryIndexError("index file must be a regular file")
         try:
+            if path.stat().st_size > MAX_INDEX_BYTES:
+                raise RepositoryIndexError("index file exceeds size limit")
             payload = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except RepositoryIndexError:
+            raise
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise RepositoryIndexError("index file is invalid") from exc
         if not isinstance(payload, dict):
             raise RepositoryIndexError("index file must be a JSON object")
