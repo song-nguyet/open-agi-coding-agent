@@ -7,6 +7,11 @@ import os
 import sys
 from pathlib import Path
 
+from agi_coding_agent.comparison import (
+    compare_execution_reports,
+    load_execution_report,
+    render_comparison,
+)
 from agi_coding_agent.context import ContextAssembler, format_context_warnings
 from agi_coding_agent.execution import ExecutionRunner, agent_solver, load_execution_tasks
 from agi_coding_agent.imports import ImportGraph
@@ -58,6 +63,9 @@ def main() -> int:
     parser.add_argument("--trace", type=Path, help="Write redacted JSONL events")
     parser.add_argument("--trajectory", type=Path, help="Append redacted trajectory metadata JSONL")
     parser.add_argument("--mine-failures", type=Path, help="Write deterministic failure mining report")
+    parser.add_argument("--baseline-report", type=Path, default=None)
+    parser.add_argument("--comparison-output", type=Path, default=None)
+    parser.add_argument("--fail-on-regression", action="store_true")
     args = parser.parse_args()
     tasks = load_execution_tasks(args.suite)
     if not tasks:
@@ -151,6 +159,21 @@ def main() -> int:
         f"mode={report.evaluation_mode} tasks={report.total} "
         f"resolve_rate={(report.resolve_rate or 0.0):.3f} report={args.output}"
     )
+    if args.baseline_report is not None:
+        comparison = compare_execution_reports(
+            load_execution_report(args.baseline_report), report
+        )
+        if args.comparison_output is not None:
+            comparison.write(args.comparison_output)
+        print(render_comparison(comparison))
+        if args.fail_on_regression and (
+            comparison.regressed > 0
+            or (
+                comparison.resolve_rate_delta is not None
+                and comparison.resolve_rate_delta < 0
+            )
+        ):
+            return 1
     if args.fail_on_failure and report.failed > 0:
         return 1
     return 0
