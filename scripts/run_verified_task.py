@@ -18,7 +18,7 @@ from agi_coding_agent.runtime import resolve_pricing
 from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.symbols import SymbolIndex
-from agi_coding_agent.trajectory import TrajectoryStore, records_from_verified_result
+from agi_coding_agent.trajectory import TrajectoryStore, mine_failures, records_from_verified_result
 from agi_coding_agent.verified_runner import (
     VerifiedCodingRunner,
     VerifiedRunError,
@@ -53,6 +53,7 @@ def main() -> int:
     parser.add_argument("--price-input-per-million", type=float, default=None)
     parser.add_argument("--price-output-per-million", type=float, default=None)
     parser.add_argument("--trajectory", type=Path, default=None)
+    parser.add_argument("--mine-failures", type=Path, default=None)
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--skills-dir", type=Path, default=None)
     parser.add_argument("--symbols", action="store_true")
@@ -160,6 +161,10 @@ def main() -> int:
             if record.record_id not in existing:
                 store.add(record)
                 existing.add(record.record_id)
+    if args.mine_failures is not None:
+        if args.trajectory is None:
+            raise SystemExit("error: --mine-failures requires --trajectory")
+        mine_failures(TrajectoryStore(args.trajectory).records()).write(args.mine_failures)
     print(
         f"status={result.status} attempts={len(result.attempts)} "
         f"restored={result.restored} report={args.output}"

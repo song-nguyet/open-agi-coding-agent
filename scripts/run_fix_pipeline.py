@@ -21,7 +21,7 @@ from agi_coding_agent.runtime import resolve_pricing
 from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.symbols import SymbolIndex
-from agi_coding_agent.trajectory import TrajectoryStore, records_from_verified_result
+from agi_coding_agent.trajectory import TrajectoryStore, mine_failures, records_from_verified_result
 from agi_coding_agent.verified_runner import VerifyCommand
 
 CHECKS: dict[str, tuple[str, ...]] = {
@@ -58,6 +58,7 @@ def main() -> int:
     parser.add_argument("--review-model", default=None)
     parser.add_argument("--trace", type=Path, default=None)
     parser.add_argument("--trajectory", type=Path, default=None)
+    parser.add_argument("--mine-failures", type=Path, default=None)
     parser.add_argument("--sandbox-image", default="python:3.11-slim")
     parser.add_argument("--max-context-chars", type=int, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
@@ -176,6 +177,10 @@ def main() -> int:
     fingerprint  = result.preview.fingerprint() if result.preview is not None else None
     review = getattr(result, "review", None)
     review_verdict = review.verdict if review is not None else "none"
+    if args.mine_failures is not None:
+        if args.trajectory is None:
+            raise SystemExit("error: --mine-failures requires --trajectory")
+        mine_failures(TrajectoryStore(args.trajectory).records()).write(args.mine_failures)
     print(
         f"status={result.status} attempts={len(result.verified.attempts)} "
         f"changed={len(result.changed_files)} review={review_verdict} "
