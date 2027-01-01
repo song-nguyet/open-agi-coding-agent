@@ -220,3 +220,19 @@ def test_research_exports_only_aggregate_metadata(tmp_path: Path) -> None:
     assert "SECRET PROMPT" not in serialized
     assert "SECRET OUTPUT" not in serialized
     assert json.loads(serialized)[0]["output_chars"] > 0
+
+
+def test_skill_manifest_load_rejects_symlink_and_oversized_file(tmp_path: Path) -> None:
+    real = tmp_path / "skill.json"
+    real.write_text(json.dumps({
+        "skill_id": "safe-skill", "version": "1.0.0", "summary": "Run tests",
+        "inputs": [], "outputs": [], "permissions": [], "evaluation_refs": [],
+    }), encoding="utf-8")
+    link = tmp_path / "link.json"
+    link.symlink_to(real)
+    with pytest.raises(ValueError):
+        SkillManifest.load(link)
+    big = tmp_path / "big.json"
+    big.write_text("x" * 64_001, encoding="utf-8")
+    with pytest.raises(ValueError):
+        SkillManifest.load(big)

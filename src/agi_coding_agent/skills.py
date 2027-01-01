@@ -38,9 +38,16 @@ class SkillManifest:
 
     @classmethod
     def load(cls, path: Path) -> SkillManifest:
-        if path.stat().st_size > 64_000:
-            raise ValueError("skill manifest exceeds size limit")
-        data = json.loads(path.read_text(encoding="utf-8"))
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("skill manifest must be a regular file")
+        try:
+            if path.stat().st_size > 64_000:
+                raise ValueError("skill manifest exceeds size limit")
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            raise
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("skill manifest is invalid") from exc
         if not isinstance(data, dict):
             raise TypeError("skill manifest must be a JSON object")
         return cls.from_dict(data)
