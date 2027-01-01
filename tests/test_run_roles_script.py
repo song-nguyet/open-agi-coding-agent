@@ -62,3 +62,34 @@ def test_run_roles_script_reports_role_failure(tmp_path: Path, monkeypatch) -> N
     assert payload["completed"] is False
     assert payload["reason"] == "role_failure"
     assert payload["roles"][0]["output"] == "failed: RuntimeError"
+
+
+def test_run_roles_script_includes_workspace_context(tmp_path: Path, monkeypatch, capsys) -> None:
+    from scripts import run_roles
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "calc.py").write_text(
+        "def helper_add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8"
+    )
+    provider = EchoProvider()
+    monkeypatch.setattr(run_roles, "create_provider_from_env", lambda *a, **k: provider)
+    output = tmp_path / "roles.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_roles.py",
+            "Fix helper_add",
+            "--roles",
+            "architect",
+            "--workspace",
+            str(workspace),
+            "--symbols",
+            "--output",
+            str(output),
+        ],
+    )
+    assert run_roles.main() == 0
+    capsys.readouterr()
+    assert "def helper_add(a: int, b: int) -> int" in provider.prompts[0]
