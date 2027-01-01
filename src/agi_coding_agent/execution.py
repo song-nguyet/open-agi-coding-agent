@@ -75,6 +75,7 @@ def agent_solver(
     max_context_chars: int | None = None,
     sink: EventSink | None = None,
     context_provider: Callable[[str], str] | None = None,
+    extended_tools: bool = False,
 ) -> Solver:
     """Build a solver that runs the bounded agent with workspace tools.
 
@@ -88,9 +89,11 @@ def agent_solver(
             toolset = SandboxedWorkspaceTools(
                 workspace, active_policy, sandbox_factory(workspace)
             )
-            tools = workspace_registry(toolset)
+            tools = workspace_registry(toolset, extended=extended_tools)
         else:
-            tools = workspace_registry(WorkspaceTools(workspace, active_policy))
+            tools = workspace_registry(
+                WorkspaceTools(workspace, active_policy), extended=extended_tools
+            )
         advertise_tool_specs(provider, tools)
         prompt = task.prompt
         if context_provider is not None:

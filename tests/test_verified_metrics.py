@@ -131,3 +131,51 @@ def test_verified_runner_enforces_total_retry_cost_cap(tmp_path: Path) -> None:
             pricing=Pricing(1.0, 1.0),
             max_total_cost_usd=0.0,
         )
+
+
+def test_verified_runner_advertises_extended_tools(tmp_path: Path) -> None:
+    ws = _setup(tmp_path)
+
+    class ToolProvider:
+        def __init__(self) -> None:
+            self.tools: tuple[object, ...] = ()
+
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = ToolProvider()
+    runner = VerifiedCodingRunner(
+        workspace=ws,
+        provider=provider,
+        policy=_policy(),
+        checkpoints_dir=tmp_path / "cp",
+        verify_commands=[VerifyCommand("noop", ("python", "-c", "pass"))],
+        sandbox_factory=LocalSandbox,
+    )
+    assert runner.run("Do work").status == "passed"
+    names = {spec.name for spec in provider.tools}  # type: ignore[attr-defined]
+    assert {"apply_patch", "delete_file", "find_symbol", "find_imports", "find_references"} <= names
+
+
+def test_agent_solver_extended_tools_flag(tmp_path: Path) -> None:
+    from agi_coding_agent.execution import ExecutionTask, agent_solver
+
+    class ToolProvider:
+        def __init__(self) -> None:
+            self.tools: tuple[object, ...] = ()
+
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = ToolProvider()
+    solver = agent_solver(provider, policy=Policy(allow_write=True), extended_tools=True)
+    solver(ExecutionTask("t", "p", tmp_path, ()), tmp_path)
+    names = {spec.name for spec in provider.tools}  # type: ignore[attr-defined]
+    assert "apply_patch" in names
+    default_provider = ToolProvider()
+    default_solver = agent_solver(default_provider, policy=Policy(allow_write=True))
+    default_solver(ExecutionTask("t", "p", tmp_path, ()), tmp_path)
+    default_names = {spec.name for spec in default_provider.tools}  # type: ignore[attr-defined]
+    assert "apply_patch" not in default_names

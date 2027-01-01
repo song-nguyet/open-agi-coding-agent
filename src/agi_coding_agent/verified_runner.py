@@ -104,6 +104,7 @@ class VerifiedCodingRunner:
         max_cost_usd: float | None = None,
         max_total_cost_usd: float | None = None,
         max_context_chars: int | None = None,
+        extended_tools: bool = True,
     ) -> None:
         if max_attempts < 1:
             raise VerifiedRunError("max_attempts must be positive")
@@ -147,6 +148,7 @@ class VerifiedCodingRunner:
         self.max_cost_usd = max_cost_usd
         self.max_total_cost_usd = max_total_cost_usd
         self.max_context_chars = max_context_chars
+        self.extended_tools = extended_tools
 
     def _run_checks(self) -> tuple[VerificationCheck, ...]:
         tools = SandboxedWorkspaceTools(
@@ -190,6 +192,7 @@ class VerifiedCodingRunner:
             solver_kwargs["max_cost_usd"] = self.max_cost_usd
         if self.max_context_chars is not None:
             solver_kwargs["max_context_chars"] = self.max_context_chars
+        solver_kwargs["extended_tools"] = self.extended_tools
         solver = self.solver_factory(self.provider, **solver_kwargs)
         base_prompt = prompt
         if self.context_provider is not None:

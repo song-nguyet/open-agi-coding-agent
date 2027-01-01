@@ -86,6 +86,7 @@ class DraftFixPipeline:
         max_cost_usd: float | None = None,
         max_total_cost_usd: float | None = None,
         max_context_chars: int | None = None,
+        extended_tools: bool = True,
     ) -> None:
         self.issue = issue
         self.reviewer = reviewer
@@ -109,6 +110,7 @@ class DraftFixPipeline:
             max_cost_usd=max_cost_usd,
             max_total_cost_usd=max_total_cost_usd,
             max_context_chars=max_context_chars,
+            extended_tools=extended_tools,
         )
 
     def run(self) -> FixPipelineResult:

@@ -80,6 +80,7 @@ class BestOfNRunner:
         max_cost_usd: float | None = None,
         max_total_cost_usd: float | None = None,
         max_context_chars: int | None = None,
+        extended_tools: bool = True,
     ) -> None:
         if samples < 1 or samples > 50:
             raise BestOfNError("samples must be between 1 and 50")
