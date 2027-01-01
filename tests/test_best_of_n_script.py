@@ -69,7 +69,7 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
             str(skills_dir),
             "--build-index",
             "--deny-path",
-            "secret*",
+            " secret* ",
             "--output",
             str(output),
         ],

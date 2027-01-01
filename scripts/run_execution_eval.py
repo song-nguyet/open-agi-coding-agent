@@ -61,7 +61,14 @@ def main() -> int:
     tasks = load_execution_tasks(args.suite)
     if not tasks:
         raise ValueError("execution suite is empty")
-    policy = Policy(allow_write=args.allow_write, allow_shell=args.allow_shell, denied_paths=tuple(args.deny_path))
+    denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+    if denied_patterns:
+        Policy(denied_paths=denied_patterns)
+    policy = Policy(
+        allow_write=args.allow_write,
+        allow_shell=args.allow_shell,
+        denied_paths=denied_patterns,
+    )
     pricing = None
     if args.price_input_per_million is not None or args.price_output_per_million is not None:
         if args.price_input_per_million is None or args.price_output_per_million is None:
@@ -70,9 +77,6 @@ def main() -> int:
     if args.max_cost_usd is not None and pricing is None:
         raise ValueError("price input/output per million are required when --max-cost-usd is set")
     context_provider = None
-    denied_patterns = tuple(raw.strip() for raw in args.deny_path)
-    if denied_patterns:
-        Policy(denied_paths=denied_patterns)
     memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
     skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
     repository_index = None

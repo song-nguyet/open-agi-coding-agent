@@ -63,7 +63,7 @@ def main() -> int:
         Policy(denied_paths=denied_patterns)
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
-    policy = Policy(allow_write=True, allow_shell=True, denied_paths=tuple(args.deny_path))
+    policy = Policy(allow_write=True, allow_shell=True, denied_paths=denied_patterns)
     try:
         pricing, max_cost_usd = resolve_pricing(
             args.price_input_per_million,

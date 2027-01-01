@@ -67,7 +67,7 @@ def main() -> int:
         Policy(denied_paths=denied_patterns)
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
-    policy = Policy(allow_write=True, allow_shell=True, denied_paths=tuple(args.deny_path))
+    policy = Policy(allow_write=True, allow_shell=True, denied_paths=denied_patterns)
     context_provider = None
     memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
     skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None

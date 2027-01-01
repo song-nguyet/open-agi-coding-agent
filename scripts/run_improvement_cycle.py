@@ -76,7 +76,7 @@ def main() -> int:
     tasks = load_execution_tasks(args.suite)
     if not tasks:
         raise SystemExit("error: execution suite is empty")
-    policy = Policy(allow_write=True, allow_shell=True, denied_paths=tuple(args.deny_path))
+    policy = Policy(allow_write=True, allow_shell=True, denied_paths=denied_patterns)
     approval = None
     if args.approval_operator is not None or args.approval_fingerprint is not None:
         if not args.approval_operator or not args.approval_fingerprint:
