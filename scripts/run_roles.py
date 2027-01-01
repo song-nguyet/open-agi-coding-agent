@@ -22,7 +22,8 @@ from agi_coding_agent.symbols import SymbolIndex
 from agi_coding_agent.tracing import JsonlTraceSink
 
 
-def _payload(result) -> dict[str, object]:
+def _payload(result, role_metrics=None) -> dict[str, object]:
+    metrics = role_metrics or {}
     return {
         "task_id": result.task_id,
         "completed": result.completed,
@@ -34,6 +35,9 @@ def _payload(result) -> dict[str, object]:
                 "ok": role.ok,
                 "output": role.output,
                 "elapsed_seconds": round(role.elapsed_seconds, 6),
+                "steps": metrics.get(role.role, (0, 0, 0.0))[0],
+                "tokens_used": metrics.get(role.role, (0, 0, 0.0))[1],
+                "cost_usd": metrics.get(role.role, (0, 0, 0.0))[2],
             }
             for role in result.roles
         ],
@@ -71,6 +75,11 @@ def main() -> int:
     if not roles:
         raise SystemExit("error: at least one role is required")
     try:
+        role_metrics: dict[str, tuple[int, int, float]] = {}
+
+        def collect_metrics(role: str, steps: int, tokens_used: int, cost_usd: float) -> None:
+            role_metrics[role] = (steps, tokens_used, cost_usd)
+
         pricing, max_cost_usd = resolve_pricing(
             args.price_input_per_million,
             args.price_output_per_million,
@@ -84,6 +93,7 @@ def main() -> int:
             pricing=pricing,
             max_cost_usd=max_cost_usd,
             sink=JsonlTraceSink(args.trace) if args.trace is not None else None,
+            metrics_callback=collect_metrics,
         )
         denied_patterns = tuple(raw.strip() for raw in args.deny_path)
         if denied_patterns:
@@ -145,7 +155,7 @@ def main() -> int:
             )
     except ValueError as exc:
         raise SystemExit(f"error: {exc}") from exc
-    payload = _payload(result)
+    payload = _payload(result, role_metrics)
     if args.compare_single:
         payload["comparison"] = comparison
     args.output.parent.mkdir(parents=True, exist_ok=True)
