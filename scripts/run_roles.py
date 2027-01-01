@@ -55,6 +55,7 @@ def main() -> int:
     parser.add_argument("--price-input-per-million", type=float, default=None)
     parser.add_argument("--price-output-per-million", type=float, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
+    parser.add_argument("--max-total-cost-usd", type=float, default=None)
     parser.add_argument("--workspace", type=Path, default=Path("."))
     parser.add_argument("--memory-file", type=Path, default=None)
     parser.add_argument("--skills-dir", type=Path, default=None)
@@ -92,6 +93,7 @@ def main() -> int:
             timeout_seconds=args.timeout_seconds,
             pricing=pricing,
             max_cost_usd=max_cost_usd,
+            max_total_cost_usd=args.max_total_cost_usd,
             sink=JsonlTraceSink(args.trace) if args.trace is not None else None,
             metrics_callback=collect_metrics,
         )
