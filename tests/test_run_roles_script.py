@@ -2,6 +2,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 from agi_coding_agent.provider import ProviderResponse
 
 
@@ -193,3 +195,44 @@ def test_run_roles_script_can_compare_single_vs_multi(tmp_path: Path, monkeypatc
     assert comparison["acceptance_checks_are_literal"] is True
     assert comparison["multi_role_count"] == 2.0
     assert len(provider.prompts) == 3
+
+
+def test_run_roles_script_reports_role_cost_metrics(tmp_path: Path, monkeypatch, capsys) -> None:
+    from scripts import run_roles
+
+    class CostProvider:
+        def complete(self, task, context):
+            del task, context
+            from agi_coding_agent.provider import ProviderResponse
+
+            return ProviderResponse(
+                "done", tokens_used=5, done=True, input_tokens=2, output_tokens=3
+            )
+
+    monkeypatch.setattr(run_roles, "create_provider_from_env", lambda *a, **k: CostProvider())
+    output = tmp_path / "roles.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_roles.py",
+            "Fix bug",
+            "--roles",
+            "architect",
+            "--price-input-per-million",
+            "1",
+            "--price-output-per-million",
+            "2",
+            "--max-cost-usd",
+            "0.001",
+            "--output",
+            str(output),
+        ],
+    )
+    assert run_roles.main() == 0
+    capsys.readouterr()
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    role = payload["roles"][0]
+    assert role["tokens_used"] == 5
+    assert role["steps"] == 1
+    assert role["cost_usd"] == pytest.approx(0.000008)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from .models import Task
 from .provider import ModelProvider
 from .runtime import BoundedRuntime, Pricing, RuntimeConfig
@@ -28,6 +30,7 @@ class ProviderRoleRunner:
         pricing: Pricing | None = None,
         max_cost_usd: float | None = None,
         sink: EventSink | None = None,
+        metrics_callback: Callable[[str, int, int, float], None] | None = None,
     ) -> None:
         if max_steps < 1 or max_tokens < 1 or max_output_chars < 1 or timeout_seconds <= 0:
             raise RoleRunnerError("role runner limits must be positive")
@@ -50,6 +53,7 @@ class ProviderRoleRunner:
         self.pricing = pricing
         self.max_cost_usd = max_cost_usd
         self.sink = sink
+        self.metrics_callback = metrics_callback
 
     def __call__(self, role: str, context: str) -> str:
         return self.run(role, context)
@@ -75,4 +79,11 @@ class ProviderRoleRunner:
         ).run(Task(prompt, "."), self.provider, sink=self.sink)
         if result.status != "completed":
             raise RoleRunnerError("role did not complete within budgets")
+        if self.metrics_callback is not None:
+            self.metrics_callback(
+                role.strip(),
+                result.state.step_count,
+                result.state.tokens_used,
+                result.state.cost_usd,
+            )
         return redact(result.response, self.max_output_chars)
