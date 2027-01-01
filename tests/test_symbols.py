@@ -201,3 +201,13 @@ def test_find_references_tool_and_cli(tmp_path, capsys) -> None:
     payload = json.loads(capsys.readouterr().out)
     assert payload[0]["path"] == "m.py"
     assert payload[0]["line"] == 4
+
+
+def test_cli_symbols_can_save_index(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    ws = _workspace(tmp_path)
+    out = tmp_path / "symbols.json"
+    assert main(["symbols", str(ws), "--output", str(out)]) == 0
+    capsys.readouterr()
+    assert SymbolIndex.load(out) == SymbolIndex.build(ws)

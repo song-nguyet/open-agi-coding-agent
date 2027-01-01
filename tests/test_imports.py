@@ -103,3 +103,13 @@ def test_find_imports_tool_in_extended_registry(tmp_path) -> None:
     assert " -> " in cycles.output
     assert registry.invoke(ToolCall("i3", "find_imports", {"cycles": "yes"}), Policy()).ok is False
     assert registry.invoke(ToolCall("i4", "find_imports", {"path": 1}), Policy()).ok is False
+
+
+def test_cli_imports_can_save_graph(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    ws = _workspace(tmp_path)
+    out = tmp_path / "imports.json"
+    assert main(["imports", str(ws), "--output", str(out)]) == 0
+    capsys.readouterr()
+    assert ImportGraph.load(out) == ImportGraph.build(ws)
