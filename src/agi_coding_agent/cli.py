@@ -119,6 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_patch.add_argument("--workspace", default=None, help="Approved workspace path (default: AGI_WORKSPACE)")
     apply_patch.add_argument("--allow-write", action="store_true", help="Grant workspace write capability")
     apply_patch.add_argument("--dry-run", action="store_true", help="Validate and preview without writing")
+    apply_patch.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     apply_patch.add_argument("--json", action="store_true", help="Emit structured JSON")
     context = subparsers.add_parser("context", help="Preview assembled deterministic context")
     context.add_argument("prompt")
@@ -978,7 +979,10 @@ def main(argv: list[str] | None = None) -> int:
             if not args.allow_write:
                 raise ConfigurationError("--allow-write is required for apply-patch")
             patch_text = _read_text_file(args.patch_path, "patch")
-            policy = Policy(allow_write=True)
+            policy = Policy(
+                allow_write=True,
+                denied_paths=tuple(raw.strip() for raw in args.deny_path),
+            )
             patch_result = apply_unified_patch(
                 Path(workspace), patch_text, policy, dry_run=args.dry_run
             )
