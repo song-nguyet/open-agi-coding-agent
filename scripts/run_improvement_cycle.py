@@ -29,6 +29,7 @@ def _solver(
     policy: Policy,
     context_provider=None,
     sink: JsonlTraceSink | None = None,
+    extended_tools: bool = True,
 ):
     env = dict(os.environ)
     if model:
@@ -40,12 +41,14 @@ def _solver(
         sandbox_factory=DockerSandbox,
         context_provider=context_provider,
         sink=sink,
+        extended_tools=extended_tools,
     )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--trajectory", type=Path, required=True)
+    parser.add_argument("--extended-tools", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--suite", type=Path, default=Path("evals/execution"))
     parser.add_argument("--baseline-provider", required=True)
     parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
@@ -142,6 +145,7 @@ def main() -> int:
                 policy,
                 context_provider,
                 trace_sink,
+                args.extended_tools,
             ),
             candidate_solver=_solver(
                 args.candidate_provider,
@@ -149,6 +153,7 @@ def main() -> int:
                 policy,
                 context_provider,
                 trace_sink,
+                args.extended_tools,
             ),
             baseline_id=args.baseline_provider,
             candidate_id=args.candidate_provider,

@@ -138,6 +138,7 @@
 - Added cumulative cost caps to `ProviderRoleRunner` and `run_roles.py --max-total-cost-usd`.
 - Added optional `path_prefix` filtering to repository search / `search_files`.
 - Enabled extended toolset by default in verified/best-of-N/pipeline runners with `agent_solver(extended_tools=...)` opt-in.
+- Added `--extended-tools/--no-extended-tools` to execution eval and improvement-cycle scripts.
 
 ## 0.1.0-dev0
 

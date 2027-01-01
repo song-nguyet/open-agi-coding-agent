@@ -36,6 +36,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("build/execution-report.json"))
     parser.add_argument("--provider", default="none")
     parser.add_argument("--max-steps", type=int, default=8)
+    parser.add_argument("--extended-tools", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--allow-write", action="store_true", help="Grant workspace write tool")
     parser.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tool")
     parser.add_argument("--fail-on-failure", action="store_true")
@@ -130,6 +131,7 @@ def main() -> int:
         max_context_chars=args.max_context_chars,
         context_provider=context_provider,
         sink=trace_sink,
+        extended_tools=args.extended_tools,
     )
     report = ExecutionRunner(docker_sandbox_factory(args.sandbox_image)).run(tasks, solver)
     ExecutionRunner.export(report, args.output)
