@@ -149,6 +149,7 @@ def build_parser() -> argparse.ArgumentParser:
     overview = subparsers.add_parser("overview", help="Summarize repository structure and safety signals")
     overview.add_argument("directory", type=Path)
     overview.add_argument("--scan-injection", action="store_true")
+    overview.add_argument("--scan-secrets", action="store_true")
     overview.add_argument("--output", type=Path, default=None)
     overview.add_argument("--json", action="store_true")
     imports = subparsers.add_parser("imports", help="Build and inspect the Python import graph")
@@ -391,7 +392,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "overview":
             overview_result = analyze_repository(
-                args.directory, scan_for_injection=args.scan_injection
+                args.directory,
+                scan_for_injection=args.scan_injection,
+                scan_for_secrets=args.scan_secrets,
             )
             if args.output is not None:
                 overview_result.write(args.output)
@@ -402,7 +405,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"files={overview_result.file_count} symbols={overview_result.symbol_count} "
                     f"imports={overview_result.import_edge_count} "
                     f"cycles={len(overview_result.cycles)} "
-                    f"injection={len(overview_result.injection_findings)}"
+                    f"injection={len(overview_result.injection_findings)} "
+                    f"secrets={len(overview_result.secret_findings)}"
                 )
             return 0
         if args.command == "imports":

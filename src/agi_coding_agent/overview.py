@@ -9,6 +9,7 @@ from typing import Any
 
 from .imports import ImportGraph
 from .injection import InjectionScanner
+from .secrets import SecretScanner
 from .symbols import SymbolIndex
 
 _IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
@@ -27,6 +28,7 @@ class RepositoryOverview:
     import_edge_count: int
     cycles: tuple[tuple[str, ...], ...]
     injection_findings: tuple[dict[str, Any], ...]
+    secret_findings: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -40,6 +42,7 @@ class RepositoryOverview:
             "import_edge_count": self.import_edge_count,
             "cycles": [list(cycle) for cycle in self.cycles],
             "injection_findings": list(self.injection_findings),
+            "secret_findings": list(self.secret_findings),
         }
 
     def write(self, path: Path) -> None:
@@ -55,6 +58,7 @@ def analyze_repository(
     max_files: int = 5000,
     max_file_bytes: int = 500_000,
     scan_for_injection: bool = False,
+    scan_for_secrets: bool = False,
 ) -> RepositoryOverview:
     if max_files < 1 or max_file_bytes < 1:
         raise RepositoryOverviewError("overview limits must be positive")
@@ -82,11 +86,16 @@ def analyze_repository(
     symbols = SymbolIndex.build(root, max_file_bytes=max_file_bytes)
     graph = ImportGraph.build(root, max_file_bytes=max_file_bytes)
     findings: list[dict[str, Any]] = []
-    if scan_for_injection:
-        scanner = InjectionScanner()
+    secret_findings: list[dict[str, Any]] = []
+    if scan_for_injection or scan_for_secrets:
+        injection_scanner = InjectionScanner()
+        secret_scanner = SecretScanner()
         scanned_chars = 0
         for path in files[:50]:
-            if len(findings) >= 20 or scanned_chars >= 20_000:
+            if (
+                (len(findings) >= 20 and len(secret_findings) >= 20)
+                or scanned_chars >= 20_000
+            ):
                 break
             if path.stat().st_size > 20_000:
                 continue
@@ -97,8 +106,18 @@ def analyze_repository(
             text = text[:2000]
             scanned_chars += len(text)
             relative = path.relative_to(root).as_posix()
-            for finding in scanner.scan(text, max_findings=20 - len(findings), source=relative):
-                findings.append(finding.to_dict())
+            if scan_for_injection and len(findings) < 20:
+                for finding in injection_scanner.scan(
+                    text, max_findings=20 - len(findings), source=relative
+                ):
+                    findings.append(finding.to_dict())
+            if scan_for_secrets and len(secret_findings) < 20:
+                for secret in secret_scanner.scan(
+                    text, max_findings=20 - len(secret_findings)
+                ):
+                    payload = secret.to_dict()
+                    payload["source"] = relative
+                    secret_findings.append(payload)
     return RepositoryOverview(
         schema_version=1,
         file_count=len(files),
@@ -107,4 +126,5 @@ def analyze_repository(
         import_edge_count=len(graph.edges),
         cycles=graph.cycles(),
         injection_findings=tuple(findings),
+        secret_findings=tuple(secret_findings),
     )

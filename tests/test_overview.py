@@ -68,3 +68,19 @@ def test_overview_write_and_cli(tmp_path, capsys) -> None:
     assert "files=3" in capsys.readouterr().out
     assert main(["overview", str(tmp_path / "missing")]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_overview_optional_secret_scan_and_cli(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    ws = _workspace(tmp_path)
+    (ws / "leak.txt").write_text("token ghp_" + "E" * 30 + "\n", encoding="utf-8")
+    overview = analyze_repository(ws, scan_for_secrets=True)
+    assert overview.secret_findings
+    assert overview.secret_findings[0]["kind"] == "github_token"
+    assert overview.secret_findings[0]["source"] == "leak.txt"
+    assert "E" * 30 not in json.dumps(overview.to_dict())
+    assert analyze_repository(ws).secret_findings == ()
+    assert main(["overview", str(ws), "--scan-secrets", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["secret_findings"][0]["kind"] == "github_token"
