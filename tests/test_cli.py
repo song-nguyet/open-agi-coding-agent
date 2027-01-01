@@ -1263,3 +1263,10 @@ def test_cli_apply_patch_respects_deny_path(tmp_path, capsys) -> None:
     )
     assert "error:" in capsys.readouterr().err
     assert (workspace / "a.txt").read_text(encoding="utf-8") == "one\n"
+
+
+def test_cli_validate_suite_rejects_empty_suite(tmp_path, capsys) -> None:
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert main(["validate-suite", str(empty)]) == 2
+    assert "error:" in capsys.readouterr().err

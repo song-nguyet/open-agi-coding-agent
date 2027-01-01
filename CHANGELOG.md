@@ -154,6 +154,7 @@
 - Stripped host environment inheritance from allowlisted shell tool subprocesses.
 - Added `--deny-path` protection to CLI `apply-patch`.
 - Validated sandbox memory/cpu configuration values.
+- Reject empty execution suites in CLI `validate-suite`.
 
 ## 0.1.0-dev0
 
