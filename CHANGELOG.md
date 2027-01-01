@@ -175,6 +175,7 @@
 - Added `review --output` file support.
 - Added `run --output` file support.
 - Added `plan --output` file support.
+- Added combined `run_verification` check `"all"`.
 - Added CLI `files` listing command with glob/deny filters.
 
 ## 0.1.0-dev0
