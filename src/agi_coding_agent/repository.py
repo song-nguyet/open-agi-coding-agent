@@ -60,6 +60,11 @@ class RepositoryReader:
             if ".git" in relative.parts:
                 continue
             relative_text = str(relative)
+            if any(
+                fnmatch.fnmatch(relative_text, denied)
+                for denied in self.policy.denied_paths
+            ):
+                continue
             if pattern is not None and not fnmatch.fnmatch(relative_text, pattern):
                 continue
             files.append(relative_text)
@@ -73,6 +78,14 @@ class RepositoryReader:
         for path in sorted(self.workspace.rglob("*")):
             if len(hits) >= max_hits or not path.is_file() or path.is_symlink():
                 continue
+            relative = str(path.relative_to(self.workspace))
+            if ".git" in Path(relative).parts:
+                continue
+            if any(
+                fnmatch.fnmatch(relative, denied)
+                for denied in self.policy.denied_paths
+            ):
+                continue
             try:
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
@@ -80,7 +93,6 @@ class RepositoryReader:
             consumed += len(text.encode("utf-8"))
             if consumed > max_bytes:
                 break
-            relative = str(path.relative_to(self.workspace))
             for line_number, line in enumerate(text.splitlines(), 1):
                 if needle in line:
                     hits.append(SearchHit(relative, line_number, line[:1000]))

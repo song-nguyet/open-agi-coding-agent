@@ -151,3 +151,20 @@ def test_sandboxed_workspace_tools_delegate_search_and_replace(workspace: Path) 
     assert [(hit.path, hit.line, hit.text) for hit in hits] == [("a.txt", 1, "hello world")]
     tools.replace_in_file("a.txt", "world", "agent")
     assert (workspace / "a.txt").read_text(encoding="utf-8") == "hello agent\n"
+
+
+def test_search_and_list_respect_denied_paths(workspace: Path) -> None:
+    from agi_coding_agent.repository import RepositoryReader
+
+    (workspace / "allowed.txt").write_text("needle allowed\n", encoding="utf-8")
+    (workspace / "secret.txt").write_text("needle secret\n", encoding="utf-8")
+    policy = Policy(denied_paths=("secret*",))
+    reader = RepositoryReader(workspace, policy)
+    assert reader.list_files() == ("allowed.txt",)
+    assert [hit.path for hit in reader.search("needle")] == ["allowed.txt"]
+    tools = workspace_registry(WorkspaceTools(workspace, policy), extended=True)
+    search = tools.invoke(ToolCall("1", "search_repo", {"query": "needle"}), policy)
+    assert search.ok and "allowed.txt" in search.output
+    assert "secret.txt" not in search.output
+    listing = tools.invoke(ToolCall("2", "list_files", {}), policy)
+    assert listing.ok and listing.output == "allowed.txt"
