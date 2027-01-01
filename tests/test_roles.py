@@ -88,3 +88,38 @@ def test_role_runner_failure_is_isolated_by_workflow_without_raw_error() -> None
     assert result.reason == "role_failure"
     assert result.roles[0].output == "failed: RuntimeError"
     assert "secret provider detail" not in result.roles[0].output
+
+
+def test_role_runner_caps_total_cost_across_calls() -> None:
+    from agi_coding_agent.runtime import Pricing
+
+    class CostProvider:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def complete(self, task, context):
+            del task, context
+            self.calls += 1
+            return ProviderResponse(
+                "ok", tokens_used=5, done=True, input_tokens=2, output_tokens=3
+            )
+
+    provider = CostProvider()
+    runner = ProviderRoleRunner(
+        provider,
+        max_steps=1,
+        max_tokens=20,
+        pricing=Pricing(1.0, 2.0),
+        max_cost_usd=1.0,
+        max_total_cost_usd=0.00001,
+    )
+    assert runner.run("architect", "a") == "ok"
+    assert runner.run("coder", "b") == "ok"
+    with pytest.raises(RoleRunnerError):
+        runner.run("reviewer", "c")
+    assert provider.calls == 2
+    with pytest.raises(RoleRunnerError):
+        ProviderRoleRunner(
+            provider,
+            max_total_cost_usd=0.1,
+        )
