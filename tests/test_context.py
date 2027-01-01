@@ -157,3 +157,32 @@ def test_context_assembler_includes_relevant_symbols(tmp_path: Path) -> None:
     assert packet.symbol_refs == ("calc.py:1:helper_add",)
     assert "Relevant symbols:" in packet.text
     assert "def helper_add(a: int, b: int) -> int" in packet.text
+
+
+def test_context_assembler_includes_import_edges(tmp_path: Path) -> None:
+    from agi_coding_agent.imports import ImportGraph
+
+    workspace = tmp_path / "ws"
+    (workspace / "pkg").mkdir(parents=True)
+    (workspace / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+    (workspace / "pkg" / "a.py").write_text("from pkg.b import helper\n", encoding="utf-8")
+    (workspace / "pkg" / "b.py").write_text("def helper():\n    pass\n", encoding="utf-8")
+    graph = ImportGraph.build(workspace)
+    packet = ContextAssembler(import_graph=graph, max_imports=2).build("fix pkg.a helper", workspace)
+    assert packet.import_refs == ("pkg/a.py->pkg/b.py",)
+    assert "Relevant imports:" in packet.text
+    assert "pkg/a.py -> pkg/b.py" in packet.text
+
+
+def test_cli_context_includes_imports(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    workspace = tmp_path / "ws"
+    (workspace / "pkg").mkdir(parents=True)
+    (workspace / "pkg" / "a.py").write_text("import pkg.b\n", encoding="utf-8")
+    (workspace / "pkg" / "b.py").write_text("x = 1\n", encoding="utf-8")
+    assert (
+        main(["context", "pkg.a", "--workspace", str(workspace), "--imports", "--json"]) == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["import_refs"] == ["pkg/a.py->pkg/b.py"]

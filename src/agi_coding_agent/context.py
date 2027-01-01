@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .imports import ImportGraph
 from .index import RepositoryIndex
 from .injection import InjectionFinding, InjectionScanner
 from .memory import MemoryStore
@@ -32,6 +33,7 @@ class ContextPacket:
     index_refs: tuple[str, ...] = ()
     symbol_refs: tuple[str, ...] = ()
     injection_findings: tuple[InjectionFinding, ...] = ()
+    import_refs: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -43,6 +45,7 @@ class ContextPacket:
             "index_refs": list(self.index_refs),
             "symbol_refs": list(self.symbol_refs),
             "injection_findings": [finding.to_dict() for finding in self.injection_findings],
+            "import_refs": list(self.import_refs),
         }
 
 
@@ -77,6 +80,7 @@ class ContextAssembler:
         skill_catalog: SkillCatalog | None = None,
         repository_index: RepositoryIndex | None = None,
         symbol_index: SymbolIndex | None = None,
+        import_graph: ImportGraph | None = None,
         *,
         max_chars: int = 4000,
         max_memory: int = 8,
@@ -84,10 +88,15 @@ class ContextAssembler:
         max_files: int = 100,
         max_snippets: int = 5,
         max_symbols: int = 5,
+        max_imports: int = 5,
         scan_for_injection: bool = False,
         max_injection_findings: int = 20,
     ) -> None:
-        if max_chars < 1 or min(max_memory, max_skills, max_files, max_snippets, max_symbols) < 0:
+        if (
+            max_chars < 1
+            or min(max_memory, max_skills, max_files, max_snippets, max_symbols, max_imports)
+            < 0
+        ):
             raise ValueError("context limits must be non-negative and max_chars positive")
         if max_injection_findings < 1:
             raise ValueError("max_injection_findings must be positive")
@@ -101,6 +110,8 @@ class ContextAssembler:
         self.max_files = max_files
         self.max_snippets = max_snippets
         self.max_symbols = max_symbols
+        self.import_graph = import_graph
+        self.max_imports = max_imports
         self.scan_for_injection = scan_for_injection
         self.max_injection_findings = max_injection_findings
 
@@ -176,10 +187,10 @@ class ContextAssembler:
                 for symbol in self.symbol_index.search(
                     token, max_results=self.max_symbols - len(symbol_refs)
                 ):
-                    key = (symbol.path, symbol.line, symbol.qualified_name)
-                    if key in seen_symbols:
+                    symbol_key = (symbol.path, symbol.line, symbol.qualified_name)
+                    if symbol_key in seen_symbols:
                         continue
-                    seen_symbols.add(key)
+                    seen_symbols.add(symbol_key)
                     symbol_refs.append(f"{symbol.path}:{symbol.line}:{symbol.qualified_name}")
                     symbol_lines.append(
                         f"- {symbol.path}:{symbol.line}-{symbol.end_line} {symbol.kind} "
@@ -187,6 +198,25 @@ class ContextAssembler:
                     )
                     if len(symbol_refs) >= self.max_symbols:
                         break
+
+        import_refs: list[str] = []
+        import_lines: list[str] = []
+        if self.import_graph is not None and self.max_imports > 0 and keywords:
+            seen_imports: set[tuple[str, str, str]] = set()
+            for edge in self.import_graph.edges:
+                if edge.target_path is None or len(import_refs) >= self.max_imports:
+                    continue
+                haystack = f"{edge.source_path} {edge.target_path} {edge.module}".casefold()
+                if not any(word in haystack for word in keywords):
+                    continue
+                import_key = (edge.source_path, edge.target_path, edge.module)
+                if import_key in seen_imports:
+                    continue
+                seen_imports.add(import_key)
+                import_refs.append(f"{edge.source_path}->{edge.target_path}")
+                import_lines.append(
+                    f"- {edge.source_path} -> {edge.target_path} (import {edge.module})"
+                )
 
         sections: list[str] = []
         if memory_lines:
@@ -197,6 +227,8 @@ class ContextAssembler:
             sections.append("Relevant code:\n" + "\n".join(snippet_lines))
         if symbol_lines:
             sections.append("Relevant symbols:\n" + "\n".join(symbol_lines))
+        if import_lines:
+            sections.append("Relevant imports:\n" + "\n".join(import_lines))
         if files:
             sections.append("Workspace files:\n" + ", ".join(files))
         if not sections:
@@ -243,4 +275,5 @@ class ContextAssembler:
             tuple(index_refs),
             tuple(symbol_refs),
             findings,
+            tuple(import_refs),
         )

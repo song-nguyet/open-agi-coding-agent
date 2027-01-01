@@ -94,6 +94,7 @@
 - Added heuristic prompt-injection scanner, CLI `scan-injection`, and `context --scan-injection` findings.
 - Added AST reference lookup (`find_references`), extended tool, and CLI `symbols --references`.
 - Added Python import graph (`ImportGraph`), cycle detection, validated persistence, and CLI `imports`.
+- Integrated internal import edges into `ContextAssembler` and CLI context/run via `--imports`.
 
 ## 0.1.0-dev0
 

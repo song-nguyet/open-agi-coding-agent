@@ -71,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     run.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory")
     run.add_argument("--symbols", action="store_true", help="Include relevant Python symbols in context")
+    run.add_argument("--imports", action="store_true", help="Include relevant internal import edges in context")
     run.add_argument("--scan-injection", action="store_true", help="Warn about prompt-injection patterns in context")
     run.add_argument("--max-context-chars", type=int, default=None)
     run.add_argument("--max-cost-usd", type=float, default=None)
@@ -114,6 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--build-index", action="store_true")
     context.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory")
     context.add_argument("--symbols", action="store_true", help="Include relevant Python symbols in context")
+    context.add_argument("--imports", action="store_true", help="Include relevant internal import edges in context")
     context.add_argument("--scan-injection", action="store_true", help="Scan assembled context and workspace files")
     context.add_argument("--max-chars", type=int, default=4000)
     context.add_argument("--json", action="store_true", help="Emit structured JSON")
@@ -361,11 +363,13 @@ def main(argv: list[str] | None = None) -> int:
                 repository_index = RepositoryIndex.build(Path(workspace))
             skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
             symbol_index = SymbolIndex.build(Path(workspace)) if args.symbols else None
+            import_graph = ImportGraph.build(Path(workspace)) if args.imports else None
             packet = ContextAssembler(
                 memory_store=memory_store,
                 skill_catalog=skill_catalog,
                 repository_index=repository_index,
                 symbol_index=symbol_index,
+                import_graph=import_graph,
                 max_chars=args.max_chars,
                 scan_for_injection=args.scan_injection,
             ).build(args.prompt, Path(workspace))
