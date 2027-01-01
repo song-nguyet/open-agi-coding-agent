@@ -14,6 +14,8 @@ from urllib.parse import quote
 from .models import Task
 from .registry import ToolCall, ToolSpec
 
+MAX_PROVIDER_RESPONSE_BYTES = 2_000_000
+
 
 class ProviderError(RuntimeError):
     """Raised when a model provider request fails."""
@@ -86,7 +88,12 @@ def _post_json(
     for _ in range(max_retries + 1):
         try:
             with request.urlopen(req, timeout=timeout_seconds) as response:
-                raw = response.read()
+                try:
+                    raw = response.read(MAX_PROVIDER_RESPONSE_BYTES + 1)
+                except TypeError:
+                    raw = response.read()
+                if len(raw) > MAX_PROVIDER_RESPONSE_BYTES:
+                    raise ProviderError("provider response exceeds size limit")
         except error.HTTPError as exc:
             last_error = ProviderError(f"provider HTTP error {exc.code}")
         except (error.URLError, TimeoutError, OSError) as exc:

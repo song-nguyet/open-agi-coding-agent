@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Bounded provider HTTP response bodies with a 2 MB size limit before JSON parsing.
 - Hardened `SkillManifest.load` to reject symlinks/non-regular files and normalize read/decode failures to `ValueError`.
 - Redacted and bounded completed provider responses in `AgentResult.summary` and `runtime.result_to_dict`.
 - Redacted secrets from issue titles/bodies before building draft PR previews and fix-pipeline prompts.

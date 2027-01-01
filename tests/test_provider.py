@@ -158,3 +158,34 @@ def test_openai_provider_validates_configuration(base_url: str, model: str) -> N
     else:
         with pytest.raises(ValueError):
             OpenAICompatibleProvider(base_url, model)
+
+
+def test_provider_rejects_oversized_response_body(monkeypatch) -> None:
+    from agi_coding_agent import provider as provider_module
+
+    class OversizedResponse:
+        def read(self, size: int = -1) -> bytes:
+            if size is None or size < 0:
+                return json.dumps(
+                    {
+                        "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+                        "usage": {"total_tokens": 1},
+                    }
+                ).encode("utf-8")
+            return b"x" * size
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(provider_module, "MAX_PROVIDER_RESPONSE_BYTES", 10)
+    monkeypatch.setattr(
+        "agi_coding_agent.provider.request.urlopen",
+        lambda req, timeout: OversizedResponse(),
+    )
+    provider = OpenAICompatibleProvider("http://localhost:8000/v1", "m")
+    with pytest.raises(ProviderError) as exc_info:
+        provider.complete(Task("x", "."), "")
+    assert "size limit" in str(exc_info.value)
