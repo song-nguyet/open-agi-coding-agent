@@ -9,6 +9,7 @@ from pathlib import Path
 
 from agi_coding_agent.best_of_n import BestOfNError, BestOfNRunner
 from agi_coding_agent.context import ContextAssembler
+from agi_coding_agent.imports import ImportGraph
 from agi_coding_agent.index import RepositoryIndex
 from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.policy import Policy
@@ -16,6 +17,7 @@ from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.runtime import resolve_pricing
 from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
+from agi_coding_agent.symbols import SymbolIndex
 from agi_coding_agent.verified_runner import VerifyCommand
 
 CHECKS: dict[str, tuple[str, ...]] = {
@@ -45,6 +47,10 @@ def main() -> int:
     parser.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory for context")
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
+    parser.add_argument("--symbols", action="store_true")
+    parser.add_argument("--imports", action="store_true")
+    parser.add_argument("--scan-injection", action="store_true")
+    parser.add_argument("--scan-secrets", action="store_true")
     args = parser.parse_args()
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
@@ -65,15 +71,23 @@ def main() -> int:
         repository_index = RepositoryIndex.load(args.index_file)
     elif args.build_index:
         repository_index = RepositoryIndex.build(args.workspace)
+    symbol_index = SymbolIndex.build(args.workspace) if args.symbols else None
+    import_graph = ImportGraph.build(args.workspace) if args.imports else None
     if (
         memory_store is not None
         or skill_catalog is not None
         or repository_index is not None
+        or symbol_index is not None
+        or import_graph is not None
     ):
         assembler = ContextAssembler(
             memory_store=memory_store,
             skill_catalog=skill_catalog,
             repository_index=repository_index,
+            symbol_index=symbol_index,
+            import_graph=import_graph,
+            scan_for_injection=args.scan_injection,
+            scan_for_secrets=args.scan_secrets,
         )
         context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
     with tempfile.TemporaryDirectory(prefix="agi-bestofn-checkpoints-") as temporary:
