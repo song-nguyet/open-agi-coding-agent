@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import os
+import re
 import signal
 import subprocess
 from collections.abc import Callable
@@ -34,6 +36,14 @@ class SandboxConfig:
             raise ValueError("image must be non-empty")
         if self.timeout_seconds <= 0 or self.max_output_bytes < 1 or self.pids_limit < 1:
             raise ValueError("sandbox limits must be positive")
+        if not re.fullmatch(r"[1-9][0-9]*[bkmg]?", self.memory, flags=re.IGNORECASE):
+            raise ValueError("memory must look like a positive docker size such as 512m or 1g")
+        try:
+            cpu_count = float(self.cpus)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("cpus must be a positive number") from exc
+        if not math.isfinite(cpu_count) or cpu_count <= 0:
+            raise ValueError("cpus must be a positive finite number")
 
 
 @dataclass(frozen=True)
