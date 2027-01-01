@@ -1307,3 +1307,36 @@ def test_cli_providers_reports_configured_state(capsys, monkeypatch) -> None:
     assert by_name["openai"]["configured"] is True
     assert by_name["anthropic"]["configured"] is False
     assert by_name["ollama"]["configured"] is True
+
+
+def test_cli_search_command(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.py").write_text("needle = 1\n", encoding="utf-8")
+    (workspace / "secret").mkdir()
+    (workspace / "secret" / "b.py").write_text("needle = 2\n", encoding="utf-8")
+    assert (
+        main(["search", "needle", "--workspace", str(workspace), "--json"]) == 0
+    )
+    hits = json.loads(capsys.readouterr().out)
+    assert {item["path"] for item in hits} == {"a.py", "secret/b.py"}
+    assert (
+        main(
+            [
+                "search",
+                "needle",
+                "--workspace",
+                str(workspace),
+                "--deny-path",
+                "secret/*",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    filtered = json.loads(capsys.readouterr().out)
+    assert [item["path"] for item in filtered] == ["a.py"]
+    assert main(["search", "needle", "--workspace", str(workspace)]) == 0
+    assert "a.py:1: needle" in capsys.readouterr().out
+    assert main(["search", "", "--workspace", str(workspace)]) == 2
+    assert "error:" in capsys.readouterr().err

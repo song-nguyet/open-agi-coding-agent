@@ -33,6 +33,7 @@ from .provider import (
     create_provider_from_env,
 )
 from .registry import ToolRegistry
+from .repository import RepositoryReader
 from .reviewer import DiffReviewer
 from .runtime import Pricing, resolve_pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
@@ -175,6 +176,13 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--dry-run", action="store_true")
         if action in {"create", "diff", "patch", "list", "verify"}:
             sub.add_argument("--json", action="store_true")
+    search = subparsers.add_parser("search", help="Search workspace files for a literal string")
+    search.add_argument("query")
+    search.add_argument("--workspace", default=None)
+    search.add_argument("--path-prefix", default=None)
+    search.add_argument("--max-hits", type=int, default=50)
+    search.add_argument("--deny-path", action="append", default=[])
+    search.add_argument("--json", action="store_true")
     overview = subparsers.add_parser("overview", help="Summarize repository structure and safety signals")
     overview.add_argument("directory", type=Path)
     overview.add_argument("--scan-injection", action="store_true")
@@ -477,6 +485,26 @@ def main(argv: list[str] | None = None) -> int:
                 args.output.write_text(rendered + "\n", encoding="utf-8")
             else:
                 print(rendered)
+            return 0
+        if args.command == "search":
+            denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+            policy = Policy(denied_paths=denied_patterns)
+            hits = RepositoryReader(Path(workspace), policy).search(
+                args.query,
+                max_hits=args.max_hits,
+                path_prefix=args.path_prefix,
+            )
+            safe_hits = [
+                {"path": hit.path, "line": hit.line, "text": redact(hit.text, 1000)}
+                for hit in hits
+            ]
+            if args.json:
+                print(json.dumps(safe_hits, indent=2, sort_keys=True))
+            elif not safe_hits:
+                print("no matches")
+            else:
+                for hit in safe_hits:
+                    print(f"{hit['path']}:{hit['line']}: {hit['text']}")
             return 0
         if args.command == "overview":
             denied_patterns = tuple(raw.strip() for raw in args.deny_path)
