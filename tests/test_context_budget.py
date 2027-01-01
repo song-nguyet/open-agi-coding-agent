@@ -162,3 +162,32 @@ def test_cli_run_pricing_and_context_flags(capsys, workspace, monkeypatch) -> No
     )
     assert exit_code == 2
     assert "price" in capsys.readouterr().err.lower()
+
+
+def test_trim_messages_preserves_tool_call_groups() -> None:
+    from agi_coding_agent.provider import ProviderMessage
+    from agi_coding_agent.runtime import _trim_messages
+
+    messages = (
+        ProviderMessage("user", "do work"),
+        ProviderMessage(
+            "assistant", "", tool_calls=(ToolCall("c1", "read_file", {"path": "x"}),)
+        ),
+        ProviderMessage(
+            "tool", "X" * 200, tool_call_id="c1", tool_name="read_file"
+        ),
+    )
+    trimmed = _trim_messages(messages, 60)
+    roles = [message.role for message in trimmed]
+    assert roles[0] == "user"
+    assert ("tool" in roles) <= ("assistant" in roles)
+    assert sum(
+        len(message.content)
+        + sum(len(call.name) + len(str(call.arguments)) for call in message.tool_calls)
+        for message in trimmed
+    ) <= 60
+    if roles == ["user", "assistant", "tool"]:
+        assert trimmed[-1].content != "X" * 200
+
+    full = _trim_messages(messages, 400)
+    assert [message.role for message in full] == ["user", "assistant", "tool"]

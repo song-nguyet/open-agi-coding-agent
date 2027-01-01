@@ -59,28 +59,66 @@ def _trim_messages(
         )
         first_size = _message_size(first)
     budget = max(0, limit - first_size)
-    kept: list[ProviderMessage] = []
+    groups: list[list[ProviderMessage]] = []
+    index = 0
+    tail = messages[1:]
+    while index < len(tail):
+        message = tail[index]
+        if message.role == "assistant" and message.tool_calls:
+            group = [message]
+            index += 1
+            while index < len(tail) and tail[index].role == "tool":
+                group.append(tail[index])
+                index += 1
+            groups.append(group)
+        elif message.role == "tool":
+            index += 1
+        else:
+            groups.append([message])
+            index += 1
+    kept: list[list[ProviderMessage]] = []
     used = 0
-    for message in reversed(messages[1:]):
-        size = _message_size(message)
-        if size <= budget - used:
-            kept.append(message)
+    for group in reversed(groups):
+        size = sum(_message_size(message) for message in group)
+        remaining = budget - used
+        if size <= remaining:
+            kept.append(group)
             used += size
             continue
-        if not kept and budget > 0:
-            non_content = size - len(message.content)
+        if remaining > 0 and group[-1].role == "tool":
+            prefix_size = sum(_message_size(message) for message in group[:-1])
+            last = group[-1]
+            non_content = _message_size(last) - len(last.content)
+            available = remaining - prefix_size - non_content
+            if available >= 1:
+                clipped_last = ProviderMessage(
+                    last.role,
+                    _clip_text(last.content, available),
+                    last.tool_calls,
+                    last.tool_call_id,
+                    last.tool_name,
+                )
+                candidate = [*group[:-1], clipped_last]
+                candidate_size = sum(_message_size(message) for message in candidate)
+                if candidate_size <= remaining:
+                    kept.append(candidate)
+                    used += candidate_size
+                    break
+        if not kept and not group[0].tool_calls and group[0].role != "tool":
+            message = group[0]
+            non_content = _message_size(message) - len(message.content)
             clipped = ProviderMessage(
                 message.role,
-                _clip_text(message.content, max(0, budget - non_content)),
+                _clip_text(message.content, max(0, remaining - non_content)),
                 message.tool_calls,
                 message.tool_call_id,
                 message.tool_name,
             )
-            if _message_size(clipped) <= budget:
-                kept.append(clipped)
+            if _message_size(clipped) <= remaining:
+                kept.append([clipped])
         break
-    return (first, *reversed(kept))
-
+    flat = [message for group in reversed(kept) for message in group]
+    return (first, *flat)
 
 class RuntimeLimitError(RuntimeError):
     """Raised when a task exceeds a configured runtime budget."""
