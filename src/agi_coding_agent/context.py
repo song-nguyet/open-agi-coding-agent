@@ -53,6 +53,22 @@ class ContextPacket:
         }
 
 
+def format_context_warnings(packet: ContextPacket) -> tuple[str, ...]:
+    warnings: list[str] = []
+    for secret in packet.secret_findings:
+        warnings.append(
+            f"warning: secret token {secret.kind} "
+            f"in context line {secret.line}: {secret.excerpt}"
+        )
+    for finding in packet.injection_findings:
+        warnings.append(
+            "warning: prompt injection pattern "
+            f"{finding.category}/{finding.pattern_id} "
+            f"in {finding.source}:{finding.line}: {finding.excerpt}"
+        )
+    return tuple(warnings)
+
+
 def _keywords(text: str) -> set[str]:
     return {
         token

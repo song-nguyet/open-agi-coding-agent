@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 import tempfile
 from pathlib import Path
 
-from agi_coding_agent.context import ContextAssembler
+from agi_coding_agent.context import ContextAssembler, format_context_warnings
 from agi_coding_agent.imports import ImportGraph
 from agi_coding_agent.index import RepositoryIndex
 from agi_coding_agent.memory import MemoryStore
@@ -94,7 +95,11 @@ def main() -> int:
             symbol_index=symbol_index,
             import_graph=import_graph,
         )
-        context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
+        def context_provider(prompt: str) -> str:
+            packet = assembler.build(prompt, args.workspace)
+            for line in format_context_warnings(packet):
+                print(line, file=sys.stderr)
+            return packet.text
     try:
         with tempfile.TemporaryDirectory(prefix="agi-checkpoints-") as temporary:
             checkpoints_dir = (

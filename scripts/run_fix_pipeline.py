@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 import tempfile
 from pathlib import Path
 
-from agi_coding_agent.context import ContextAssembler
+from agi_coding_agent.context import ContextAssembler, format_context_warnings
 from agi_coding_agent.github_draft import IssueInput
 from agi_coding_agent.imports import ImportGraph
 from agi_coding_agent.index import RepositoryIndex
@@ -89,7 +90,11 @@ def main() -> int:
             scan_for_injection=args.scan_injection,
             scan_for_secrets=args.scan_secrets,
         )
-        context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
+        def context_provider(prompt: str) -> str:
+            packet = assembler.build(prompt, args.workspace)
+            for line in format_context_warnings(packet):
+                print(line, file=sys.stderr)
+            return packet.text
     try:
         pricing, max_cost_usd = resolve_pricing(
             args.price_input_per_million,
