@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Redacted secrets in trajectory `failure_code` values created by `create_record`.
 - Fixed execution test-integrity checks to detect modifications to fixture-provided `conftest.py`/startup hooks, not only newly created ones.
 - Bounded repository search reads to the byte budget instead of loading oversized files, and made workspace writes fail cleanly for directory/non-file targets without leaking temp files.
 - Rejected non-finite timeout and cost-budget values across runtime, agents, providers, tools, roles, reviewer, and verified runner; reviewer prompts now redact the request and changed-file list.

@@ -122,7 +122,7 @@ def create_record(
         provider=provider.strip(),
         model=model.strip(),
         status=status,
-        failure_code=failure_code.strip() if failure_code is not None else None,
+        failure_code=redact(failure_code.strip()) if failure_code is not None else None,
         steps=steps,
         tokens_used=tokens_used,
         prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),

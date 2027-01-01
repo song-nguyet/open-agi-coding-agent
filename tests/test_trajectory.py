@@ -51,6 +51,19 @@ def test_record_validation_rejects_invalid_fields() -> None:
         _record(steps=True)
 
 
+def test_record_redacts_failure_code_secrets() -> None:
+    github_token = "ghp_" + "K" * 30
+    record = _record(
+        status="error",
+        failure_code=f"auth failed {github_token} api_key=sk-secret-value",
+    )
+    dumped = json.dumps(record.to_dict())
+    assert github_token not in dumped
+    assert "sk-secret-value" not in dumped
+    assert record.failure_code is not None
+    assert "[REDACTED]" in record.failure_code
+
+
 def test_store_persists_and_rejects_duplicates(tmp_path: Path) -> None:
     store = TrajectoryStore(tmp_path / "trajectory.jsonl")
     record = _record()
