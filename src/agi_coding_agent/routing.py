@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
 from typing import cast
@@ -125,8 +126,17 @@ class RetryProvider:
             or max_attempts < 1
         ):
             raise ValueError("max_attempts must be a positive integer")
-        if base_delay_seconds < 0 or max_delay_seconds < base_delay_seconds:
-            raise ValueError("delay bounds must be non-negative and ordered")
+        if (
+            isinstance(base_delay_seconds, bool)
+            or isinstance(max_delay_seconds, bool)
+            or not isinstance(base_delay_seconds, (int, float))
+            or not isinstance(max_delay_seconds, (int, float))
+            or not math.isfinite(float(base_delay_seconds))
+            or not math.isfinite(float(max_delay_seconds))
+            or base_delay_seconds < 0
+            or max_delay_seconds < base_delay_seconds
+        ):
+            raise ValueError("delay bounds must be finite, non-negative, and ordered")
         self.provider = provider
         self.max_attempts = max_attempts
         self.base_delay_seconds = base_delay_seconds

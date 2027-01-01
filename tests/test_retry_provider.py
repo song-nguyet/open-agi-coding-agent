@@ -142,3 +142,16 @@ def test_factory_wraps_with_retries_from_env() -> None:
                 "AGI_MODEL_RETRIES": "99",
             },
         )
+
+
+def test_retry_provider_rejects_nonfinite_delay_bounds() -> None:
+    provider = FlakyProvider(0)
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            RetryProvider(provider, base_delay_seconds=bad)
+        with pytest.raises(ValueError):
+            RetryProvider(
+                provider,
+                base_delay_seconds=0.1,
+                max_delay_seconds=bad,
+            )

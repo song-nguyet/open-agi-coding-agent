@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 from agi_coding_agent.index import RepositoryIndex
+from agi_coding_agent.policy import Policy
 
 
 def main() -> int:
@@ -16,8 +17,11 @@ def main() -> int:
     parser.add_argument("--max-results", type=int, default=5)
     parser.add_argument("--deny-path", action="append", default=[])
     args = parser.parse_args()
+    denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+    if denied_patterns:
+        Policy(denied_paths=denied_patterns)
     index = RepositoryIndex.build(
-        args.workspace, denied_paths=tuple(raw.strip() for raw in args.deny_path)
+        args.workspace, denied_paths=denied_patterns
     )
     index.save(args.output)
     print(f"chunks={len(index.chunks)} index={args.output}")
