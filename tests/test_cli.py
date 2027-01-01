@@ -1407,3 +1407,11 @@ def test_cli_review_writes_output_file(tmp_path, capsys, monkeypatch) -> None:
     assert capsys.readouterr().out == ""
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert payload["verdict"] == "approve"
+
+
+def test_cli_run_writes_output_file(capsys, workspace) -> None:
+    out = workspace / "result.json"
+    assert main(["run", "Do work", "--workspace", str(workspace), "--json", "--output", str(out)]) == 0
+    assert capsys.readouterr().out == ""
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["status"] == "completed"
