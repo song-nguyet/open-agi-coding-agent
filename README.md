@@ -89,7 +89,7 @@ Task -> Planner -> Executor -> Verifier -> Evaluation
 - `mine_memory_candidates` derives deterministic, unapproved memory candidates from failure clusters without raw prompts/outputs (`scripts/mine_trajectories.py --memory-output ...`); `approve_memory_candidate` promotes a selected candidate into `MemoryStore` only with a matching operator fingerprint (`scripts/approve_memory_candidate.py --list`, then `--candidate-id --operator --fingerprint`).
 - `RuntimeConfig(pricing=Pricing(...), max_cost_usd=...)` enforces optional USD cost budgets using provider-reported input/output token splits; providers expose `input_tokens`/`output_tokens` without assuming prices.
 - `ProviderRoleRunner` wires bounded, tool-less, redacted provider calls into `SequentialWorkflow` roles with isolated role prompts.
-- `BestOfNRunner` runs independent verified samples, keeps the first passing workspace, restores on total failure, and exports deterministic sample outcomes (`scripts/run_best_of_n.py`).
+- `BestOfNRunner` runs independent verified samples, keeps the first passing workspace, restores on total failure, and exports deterministic per-sample/total `steps`/`tokens_used`/`cost_usd` outcomes (`scripts/run_best_of_n.py`).
 - `DiffReviewer` adds a bounded, redacted, fail-closed reviewer gate over diffs; `DraftFixPipeline(reviewer=...)` rejects and restores the workspace when review requests changes. Runtime enforces `max_context_chars` and reports `cost_usd` in CLI/Agent/execution reports; CLI and scripts accept pricing/cost/context budget flags.
 - `docs/strategy/super-agi-roadmap.md` documents the measurable path from harness to evaluation-driven, supervised self-improvement.
 - `COMPATIBILITY.md` documents API expectations and the evidence required before v1.0.

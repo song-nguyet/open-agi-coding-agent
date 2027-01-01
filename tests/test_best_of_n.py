@@ -145,3 +145,16 @@ def test_best_of_n_export_is_deterministic(tmp_path: Path) -> None:
     assert payload["status"] == "passed"
     assert payload["selected_sample"] == 1
     assert payload["samples"][0]["passed"] is True
+
+
+def test_best_of_n_reports_aggregate_metrics(tmp_path: Path) -> None:
+    ws = _setup(tmp_path)
+    result = _runner(tmp_path, ws, SampleProvider(fix_on_sample=None), samples=2).run("Fix calc")
+    assert result.steps == 4
+    assert result.tokens_used == 4
+    assert result.cost_usd == 0.0
+    assert result.samples[0].steps == 2
+    assert result.samples[0].tokens_used == 2
+    payload = result.to_dict()
+    assert payload["tokens_used"] == 4
+    assert payload["samples"][1]["steps"] == 2

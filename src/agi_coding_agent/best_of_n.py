@@ -30,6 +30,9 @@ class SampleOutcome:
     passed: bool
     checks: tuple[VerificationCheck, ...] = ()
     error: str | None = None
+    steps: int = 0
+    tokens_used: int = 0
+    cost_usd: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,9 @@ class BestOfNResult:
     selected_sample: int | None
     samples: tuple[SampleOutcome, ...]
     restored: bool
+    steps: int = 0
+    tokens_used: int = 0
+    cost_usd: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -120,6 +126,9 @@ class BestOfNRunner:
                     passed,
                     attempt.checks if attempt is not None else (),
                     attempt.error if attempt is not None else None,
+                    result.steps,
+                    result.tokens_used,
+                    result.cost_usd,
                 )
             )
             if passed:
@@ -130,5 +139,18 @@ class BestOfNRunner:
                     index,
                     tuple(outcomes),
                     False,
+                    sum(item.steps for item in outcomes),
+                    sum(item.tokens_used for item in outcomes),
+                    sum(item.cost_usd for item in outcomes),
                 )
-        return BestOfNResult(1, "failed", self.samples, None, tuple(outcomes), True)
+        return BestOfNResult(
+            1,
+            "failed",
+            self.samples,
+            None,
+            tuple(outcomes),
+            True,
+            sum(item.steps for item in outcomes),
+            sum(item.tokens_used for item in outcomes),
+            sum(item.cost_usd for item in outcomes),
+        )

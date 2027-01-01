@@ -109,6 +109,7 @@
 - Added keyword-ranked `MemoryStore.search` and CLI `memory search`.
 - Added glob-based `Policy.denied_paths` and CLI `run --deny-path` protection.
 - Added cumulative retry cost caps (`max_total_cost_usd`).
+- Added per-sample and aggregate step/token/cost metrics to `BestOfNResult`.
 
 ## 0.1.0-dev0
 
