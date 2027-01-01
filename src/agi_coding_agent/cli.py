@@ -165,6 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
     overview.add_argument("directory", type=Path)
     overview.add_argument("--scan-injection", action="store_true")
     overview.add_argument("--scan-secrets", action="store_true")
+    overview.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     overview.add_argument("--output", type=Path, default=None)
     overview.add_argument("--json", action="store_true")
     imports = subparsers.add_parser("imports", help="Build and inspect the Python import graph")
@@ -448,10 +449,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(packet.text)
             return 0
         if args.command == "overview":
+            denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+            if denied_patterns:
+                Policy(denied_paths=denied_patterns)
             overview_result = analyze_repository(
                 args.directory,
                 scan_for_injection=args.scan_injection,
                 scan_for_secrets=args.scan_secrets,
+                denied_paths=denied_patterns,
             )
             if args.output is not None:
                 overview_result.write(args.output)

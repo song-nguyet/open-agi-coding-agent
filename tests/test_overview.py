@@ -70,6 +70,34 @@ def test_overview_write_and_cli(tmp_path, capsys) -> None:
     assert "error:" in capsys.readouterr().err
 
 
+def test_overview_respects_denied_paths_in_analysis_and_cli(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    ws = _workspace(tmp_path)
+    (ws / "secret.py").write_text(
+        "token ghp_" + "H" * 30 + "\n\ndef hidden():\n    pass\n", encoding="utf-8"
+    )
+    overview = analyze_repository(
+        ws, scan_for_secrets=True, denied_paths=("secret*",)
+    )
+    assert overview.file_count == 3
+    assert overview.symbol_count == 2
+    assert overview.secret_findings == ()
+    assert main(
+        [
+            "overview",
+            str(ws),
+            "--scan-secrets",
+            "--deny-path",
+            "secret*",
+            "--json",
+        ]
+    ) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["file_count"] == 3
+    assert payload["secret_findings"] == []
+
+
 def test_overview_optional_secret_scan_and_cli(tmp_path, capsys) -> None:
     from agi_coding_agent.cli import main
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,6 +60,7 @@ def analyze_repository(
     max_file_bytes: int = 500_000,
     scan_for_injection: bool = False,
     scan_for_secrets: bool = False,
+    denied_paths: tuple[str, ...] = (),
 ) -> RepositoryOverview:
     if max_files < 1 or max_file_bytes < 1:
         raise RepositoryOverviewError("overview limits must be positive")
@@ -71,7 +73,10 @@ def analyze_repository(
     files: list[Path] = []
     for path in sorted(root.rglob("*")):
         relative_parts = path.relative_to(root).parts
+        relative_path = Path(*relative_parts).as_posix()
         if any(part in _IGNORED_DIRS for part in relative_parts):
+            continue
+        if any(fnmatch.fnmatch(relative_path, pattern) for pattern in denied_paths):
             continue
         if path.is_symlink():
             continue
@@ -83,8 +88,12 @@ def analyze_repository(
     for path in files:
         extension = path.suffix.lstrip(".") or "none"
         counts[extension] = counts.get(extension, 0) + 1
-    symbols = SymbolIndex.build(root, max_file_bytes=max_file_bytes)
-    graph = ImportGraph.build(root, max_file_bytes=max_file_bytes)
+    symbols = SymbolIndex.build(
+        root, max_file_bytes=max_file_bytes, denied_paths=denied_paths
+    )
+    graph = ImportGraph.build(
+        root, max_file_bytes=max_file_bytes, denied_paths=denied_paths
+    )
     findings: list[dict[str, Any]] = []
     secret_findings: list[dict[str, Any]] = []
     if scan_for_injection or scan_for_secrets:
