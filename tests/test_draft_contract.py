@@ -64,3 +64,15 @@ def test_draft_contract_rejects_invalid_repository(repository: str) -> None:
     issue = IssueInput(repository, 1, "Fix", "body")
     with pytest.raises(ValueError):
         preview_from_issue(issue, "agent/fix")
+
+
+def test_draft_preview_redacts_issue_secrets() -> None:
+    token = "ghp_" + "S" * 30
+    preview = preview_from_issue(
+        IssueInput("example/repo", 7, f"Fix {token}", f"Details api_key=sk-secret-value {token}"),
+        "agent/fix",
+    )
+    dumped = preview.title + "\n" + preview.body
+    assert token not in dumped
+    assert "sk-secret-value" not in dumped
+    assert "[REDACTED]" in dumped

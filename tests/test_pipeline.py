@@ -221,3 +221,32 @@ def test_pipeline_validates_refs_before_running(tmp_path: Path) -> None:
             head="../escape",
             sandbox_factory=LocalSandbox,
         )
+
+
+def test_pipeline_prompt_redacts_issue_secrets(tmp_path: Path) -> None:
+    ws = _setup(tmp_path)
+    token = "ghp_" + "T" * 30
+
+    class CaptureProvider:
+        def __init__(self) -> None:
+            self.prompt = ""
+
+        def complete(self, task, context):
+            del context
+            self.prompt = task.prompt
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = CaptureProvider()
+    pipeline = DraftFixPipeline(
+        workspace=ws,
+        provider=provider,
+        policy=_policy(),
+        checkpoints_dir=tmp_path / "cp",
+        verify_commands=[VerifyCommand("noop", ("python", "-c", "pass"))],
+        issue=IssueInput("example/repo", 1, f"Fix {token}", f"api_key=sk-secret-value {token}"),
+        head="agent/fix",
+        sandbox_factory=LocalSandbox,
+    )
+    assert pipeline.run().status == "passed"
+    assert token not in provider.prompt
+    assert "sk-secret-value" not in provider.prompt

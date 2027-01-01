@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from .policy import Policy
+from .tracing import redact
 
 
 @dataclass(frozen=True)
@@ -68,9 +69,10 @@ def preview_from_issue(issue: IssueInput, head: str, base: str = "main") -> Draf
         raise ValueError("issue number and distinct branch refs are required")
     if not _valid_ref(head) or not _valid_ref(base):
         raise ValueError("branch refs contain unsupported characters")
-    title = issue.title.strip()[:200]
+    title = redact(issue.title.strip(), 200)
     issue_ref = f"{issue.repository}#{issue.number}"
-    body = f"## Summary\n\nProposed changes for {issue_ref}.\n\n## Source issue\n\n{issue_ref}\n\n## Verification\n\n- [ ] CI passes\n- [ ] Human review completed\n\n---\n\n{issue.body[:8000]}"
+    safe_body = redact(issue.body, 8000)
+    body = f"## Summary\n\nProposed changes for {issue_ref}.\n\n## Source issue\n\n{issue_ref}\n\n## Verification\n\n- [ ] CI passes\n- [ ] Human review completed\n\n---\n\n{safe_body}"
     if not title:
         title = f"Draft implementation for {issue_ref}"
     return DraftPreview(issue.repository, base, head, title, body, draft=True)

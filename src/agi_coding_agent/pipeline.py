@@ -14,6 +14,7 @@ from .policy import Policy
 from .provider import ModelProvider
 from .reviewer import DiffReviewer, ReviewDecision
 from .runtime import Pricing
+from .tracing import redact
 from .verified_runner import VerifiedCodingRunner, VerifiedRunResult, VerifyCommand
 
 MAX_PATCH_IN_BODY = 4_000
@@ -116,7 +117,8 @@ class DraftFixPipeline:
     def run(self) -> FixPipelineResult:
         prompt = (
             "Resolve this issue in the repository with a minimal, reviewable change.\n\n"
-            f"Issue title: {self.issue.title}\n\n{self.issue.body}\n\n"
+            f"Issue title: {redact(self.issue.title, 500)}\n\n"
+            f"{redact(self.issue.body, 8_000)}\n\n"
             "Ensure configured verification commands pass."
         )
         checkpoint = self.runner.checkpoints.create()
