@@ -626,6 +626,14 @@ def main(argv: list[str] | None = None) -> int:
                     "base_url": preset.base_url,
                     "api_key_env": preset.api_key_env,
                     "requires_api_key": preset.requires_api_key,
+                    "configured": (
+                        True
+                        if not preset.requires_api_key
+                        else bool(
+                            os.environ.get("AGI_MODEL_API_KEY")
+                            or (preset.api_key_env and os.environ.get(preset.api_key_env))
+                        )
+                    ),
                 }
                 for name, preset in sorted(PROVIDER_PRESETS.items())
             ]
@@ -636,7 +644,8 @@ def main(argv: list[str] | None = None) -> int:
                     key = preset_item["api_key_env"] or "-"
                     print(
                         f"{preset_item['name']} kind={preset_item['kind']} "
-                        f"key={key} url={preset_item['base_url']}"
+                        f"key={key} configured={str(preset_item['configured']).lower()} "
+                        f"url={preset_item['base_url']}"
                     )
             return 0
         if args.command == "doctor":

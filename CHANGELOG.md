@@ -164,6 +164,7 @@
 - Added `--output` file support to CLI `context`.
 - Redacted secret token defaults in indexed symbol signatures.
 - Redacted secret tokens in assembled memory and skill context lines.
+- Added `configured` API-key availability flags to CLI `providers`.
 
 ## 0.1.0-dev0
 

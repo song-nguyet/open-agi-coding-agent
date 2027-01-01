@@ -1295,3 +1295,15 @@ def test_cli_context_can_write_output_file(tmp_path, capsys) -> None:
     assert capsys.readouterr().out == ""
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert "helper" in payload["text"]
+
+
+def test_cli_providers_reports_configured_state(capsys, monkeypatch) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("AGI_MODEL_API_KEY", raising=False)
+    assert main(["providers", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    by_name = {item["name"]: item for item in payload}
+    assert by_name["openai"]["configured"] is True
+    assert by_name["anthropic"]["configured"] is False
+    assert by_name["ollama"]["configured"] is True
