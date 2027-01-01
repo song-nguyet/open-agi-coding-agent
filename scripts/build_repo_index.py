@@ -14,8 +14,11 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("build/repo-index.json"))
     parser.add_argument("--query", default=None)
     parser.add_argument("--max-results", type=int, default=5)
+    parser.add_argument("--deny-path", action="append", default=[])
     args = parser.parse_args()
-    index = RepositoryIndex.build(args.workspace)
+    index = RepositoryIndex.build(
+        args.workspace, denied_paths=tuple(raw.strip() for raw in args.deny_path)
+    )
     index.save(args.output)
     print(f"chunks={len(index.chunks)} index={args.output}")
     if args.query is not None:
