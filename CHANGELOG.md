@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Redacted and bounded completed provider responses in `AgentResult.summary` and `runtime.result_to_dict`.
 - Redacted secrets from issue titles/bodies before building draft PR previews and fix-pipeline prompts.
 - Hardened benchmark and execution task loaders against symlinked, non-regular, oversized, or invalid task JSON files.
 - Made `RepositoryReader` report missing workspaces as `ValueError` so CLI `files`/`search` return a clean error instead of a traceback.

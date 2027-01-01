@@ -334,7 +334,7 @@ def result_to_dict(result: RuntimeResult) -> dict[str, Any]:
     return {
         "task_id": result.task_id,
         "status": result.status,
-        "response": result.response,
+        "response": redact(result.response, 8_000),
         "step_count": result.state.step_count,
         "tokens_used": result.state.tokens_used,
         "cost_usd": result.state.cost_usd,

@@ -39,3 +39,19 @@ def test_runtime_cancellation_is_clean(workspace) -> None:
     cancelled.set()
     result = BoundedRuntime().run(Task("do work", str(workspace)), cancel_event=cancelled)
     assert result.status == "cancelled"
+
+
+def test_runtime_result_export_redacts_provider_response(workspace) -> None:
+    import json
+
+    from agi_coding_agent.runtime import result_to_dict
+
+    class LeakyProvider:
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse("token=sk-secret-value", tokens_used=1, done=True)
+
+    result = BoundedRuntime().run(Task("do work", str(workspace)), LeakyProvider())
+    dumped = json.dumps(result_to_dict(result))
+    assert "sk-secret-value" not in dumped
+    assert "[REDACTED]" in dumped

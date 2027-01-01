@@ -31,3 +31,25 @@ def test_agent_run_records_step_and_token_usage(workspace) -> None:
     payload = result.to_dict()
     assert payload["step_count"] == 2
     assert payload["tokens_used"] == 4
+
+
+def test_agent_redacts_secret_in_completed_provider_response(workspace) -> None:
+    import json
+
+    from agi_coding_agent.provider import ProviderResponse
+
+    class LeakyProvider:
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse(
+                "found api_key=sk-secret-value and ghp_" + "U" * 30,
+                tokens_used=1,
+                done=True,
+            )
+
+    result = Agent().run(Task("Do work", str(workspace)), LeakyProvider())
+    assert result.status == "completed"
+    dumped = json.dumps(result.to_dict())
+    assert "sk-secret-value" not in dumped
+    assert "U" * 30 not in dumped
+    assert "[REDACTED]" in result.summary

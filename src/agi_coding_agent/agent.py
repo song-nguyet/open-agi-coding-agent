@@ -93,7 +93,7 @@ class Agent:
             return AgentResult(
                 task.task_id,
                 status,
-                runtime_result.response,
+                redact(runtime_result.response, 8_000),
                 events=events,
                 step_count=runtime_result.state.step_count,
                 tokens_used=runtime_result.state.tokens_used,
