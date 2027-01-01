@@ -69,7 +69,7 @@ class _Collector(ast.NodeVisitor):
                 path=self.path,
                 line=node.lineno,
                 end_line=node.end_lineno or node.lineno,
-                signature=signature,
+                signature=redact(signature, 1000),
             )
         )
 

@@ -250,3 +250,15 @@ def test_cli_symbols_can_save_index(tmp_path, capsys) -> None:
     assert main(["symbols", str(ws), "--output", str(out)]) == 0
     capsys.readouterr()
     assert SymbolIndex.load(out) == SymbolIndex.build(ws)
+
+
+def test_symbol_index_redacts_secret_defaults(tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    fake = "sk-" + "Q" * 24
+    (ws / "leak.py").write_text(f'def leak(api_key="{fake}") -> None:\n    pass\n', encoding="utf-8")
+    index = SymbolIndex.build(ws)
+    symbol = index.symbols[0]
+    assert fake not in symbol.signature
+    assert "[REDACTED]" in symbol.signature
+    assert fake not in json.dumps(index.to_dict())
