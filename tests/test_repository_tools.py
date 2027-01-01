@@ -188,3 +188,13 @@ def test_search_files_supports_path_prefix(workspace: Path) -> None:
         ToolCall("s2", "search_files", {"needle": "needle", "path_prefix": 1}), policy
     )
     assert invalid.ok is False
+
+
+def test_repository_search_skips_files_over_byte_budget(workspace: Path) -> None:
+    from agi_coding_agent.repository import RepositoryReader
+
+    (workspace / "a_large.txt").write_text("needle " + "x" * 1000, encoding="utf-8")
+    (workspace / "z_small.txt").write_text("needle ok\n", encoding="utf-8")
+    reader = RepositoryReader(workspace, Policy())
+    hits = reader.search("needle", max_bytes=50)
+    assert [(hit.path, hit.line) for hit in hits] == [("z_small.txt", 1)]

@@ -41,13 +41,25 @@ class WorkspaceTools:
         if len(content.encode("utf-8")) > self.policy.max_file_bytes:
             raise ValueError("content exceeds size limit")
         path = self.policy.workspace_path(self.workspace, relative_path)
-        if path.exists() and path.is_symlink():
+        if path.is_symlink():
             raise PermissionError("symlink writes are not allowed")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
-            temporary = Path(handle.name)
-            handle.write(content)
-        os.replace(temporary, path)
+        if path.exists() and not path.is_file():
+            raise ValueError("target path is not a regular file")
+        temporary: Path | None = None
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", dir=path.parent, delete=False
+            ) as handle:
+                temporary = Path(handle.name)
+                handle.write(content)
+            os.replace(temporary, path)
+            temporary = None
+        except OSError as exc:
+            raise ValueError("could not write workspace file") from exc
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def search_files(
         self, needle: str, max_hits: int = 50, path_prefix: str | None = None

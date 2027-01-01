@@ -98,13 +98,21 @@ class RepositoryReader:
                 continue
             if path_prefix is not None and not relative.startswith(path_prefix):
                 continue
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue
-            consumed += len(text.encode("utf-8"))
-            if consumed > max_bytes:
+            remaining = max_bytes - consumed
+            if remaining <= 0:
                 break
+            try:
+                with path.open("rb") as handle:
+                    data = handle.read(remaining + 1)
+            except OSError:
+                continue
+            if len(data) > remaining:
+                continue
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            consumed += len(data)
             for line_number, line in enumerate(text.splitlines(), 1):
                 if needle in line:
                     hits.append(SearchHit(relative, line_number, line[:1000]))

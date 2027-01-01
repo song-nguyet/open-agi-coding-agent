@@ -53,3 +53,14 @@ def test_policy_denied_path_patterns_block_read_and_write(workspace: Path) -> No
         Policy(denied_paths=("/absolute",))
     with pytest.raises(ValueError):
         Policy(denied_paths=("../escape",))
+
+
+def test_write_file_rejects_directory_and_file_parent_targets(workspace: Path) -> None:
+    tools = WorkspaceTools(workspace, Policy(allow_write=True))
+    (workspace / "dir").mkdir()
+    with pytest.raises(ValueError):
+        tools.write_file("dir", "no")
+    (workspace / "blocker").write_text("file", encoding="utf-8")
+    with pytest.raises(ValueError):
+        tools.write_file("blocker/child.txt", "no")
+    assert sorted(item.name for item in workspace.iterdir()) == ["blocker", "dir"]
