@@ -7,10 +7,16 @@ import json
 import os
 from pathlib import Path
 
+from agi_coding_agent.context import ContextAssembler
+from agi_coding_agent.imports import ImportGraph
+from agi_coding_agent.index import RepositoryIndex
+from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.multi_agent import SequentialWorkflow
 from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.roles import ProviderRoleRunner
 from agi_coding_agent.runtime import resolve_pricing
+from agi_coding_agent.skills import SkillCatalog
+from agi_coding_agent.symbols import SymbolIndex
 
 
 def _payload(result) -> dict[str, object]:
@@ -42,6 +48,15 @@ def main() -> int:
     parser.add_argument("--price-input-per-million", type=float, default=None)
     parser.add_argument("--price-output-per-million", type=float, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
+    parser.add_argument("--workspace", type=Path, default=Path("."))
+    parser.add_argument("--memory-file", type=Path, default=None)
+    parser.add_argument("--skills-dir", type=Path, default=None)
+    parser.add_argument("--index-file", type=Path, default=None)
+    parser.add_argument("--build-index", action="store_true")
+    parser.add_argument("--symbols", action="store_true")
+    parser.add_argument("--imports", action="store_true")
+    parser.add_argument("--scan-injection", action="store_true")
+    parser.add_argument("--scan-secrets", action="store_true")
     parser.add_argument("--output", type=Path, default=Path("build/roles-result.json"))
     args = parser.parse_args()
     roles = tuple(part.strip() for part in args.roles.split(",") if part.strip())
@@ -61,7 +76,37 @@ def main() -> int:
             pricing=pricing,
             max_cost_usd=max_cost_usd,
         )
-        result = SequentialWorkflow(roles=roles).run("roles-task", args.prompt, runner)
+        memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
+        skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
+        repository_index = None
+        if args.index_file is not None:
+            repository_index = RepositoryIndex.load(args.index_file)
+        elif args.build_index:
+            repository_index = RepositoryIndex.build(args.workspace)
+        symbol_index = SymbolIndex.build(args.workspace) if args.symbols else None
+        import_graph = ImportGraph.build(args.workspace) if args.imports else None
+        prompt_text = args.prompt
+        if (
+            memory_store is not None
+            or skill_catalog is not None
+            or repository_index is not None
+            or symbol_index is not None
+            or import_graph is not None
+            or args.scan_injection
+            or args.scan_secrets
+        ):
+            packet = ContextAssembler(
+                memory_store=memory_store,
+                skill_catalog=skill_catalog,
+                repository_index=repository_index,
+                symbol_index=symbol_index,
+                import_graph=import_graph,
+                scan_for_injection=args.scan_injection,
+                scan_for_secrets=args.scan_secrets,
+            ).build(args.prompt, args.workspace)
+            if packet.text:
+                prompt_text = f"{args.prompt}\n\n{packet.text}"
+        result = SequentialWorkflow(roles=roles).run("roles-task", prompt_text, runner)
     except ValueError as exc:
         raise SystemExit(f"error: {exc}") from exc
     payload = _payload(result)
