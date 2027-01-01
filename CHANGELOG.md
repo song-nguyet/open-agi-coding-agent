@@ -162,6 +162,7 @@
 - Added baseline report comparison and regression gating to `run_execution_eval.py`.
 - Added `--output` file support to CLI `context`.
 - Redacted secret token defaults in indexed symbol signatures.
+- Redacted secret tokens in assembled memory and skill context lines.
 
 ## 0.1.0-dev0
 
