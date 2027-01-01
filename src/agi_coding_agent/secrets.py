@@ -46,6 +46,14 @@ def redact_secrets(text: str, limit: int = 4096) -> str:
     return cleaned[:limit]
 
 
+def _has_unredacted_key_value(line: str) -> bool:
+    for match in _KEY_VALUE_PATTERN.finditer(line):
+        value = match.group(3).strip().strip("\"'")
+        if value and not value.startswith("[REDACTED]"):
+            return True
+    return False
+
+
 class SecretScanner:
     """Heuristic token scanner; findings never include the raw secret value."""
 
@@ -69,6 +77,12 @@ class SecretScanner:
                 seen.add(kind)
                 findings.append(
                     SecretFinding(kind, line_number, redact_secrets(line.strip(), 200))
+                )
+            if _has_unredacted_key_value(line) and "key_value" not in seen:
+                findings.append(
+                    SecretFinding(
+                        "key_value", line_number, redact_secrets(line.strip(), 200)
+                    )
                 )
         findings.sort(key=lambda item: (item.line, item.kind))
         return tuple(findings[:max_findings])

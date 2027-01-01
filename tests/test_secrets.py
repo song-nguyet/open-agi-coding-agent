@@ -25,6 +25,16 @@ def test_secret_scanner_detects_tokens_and_redacts_excerpts() -> None:
         SecretScanner().scan("x", max_findings=0)
 
 
+def test_secret_scanner_detects_generic_key_value_secrets() -> None:
+    findings = SecretScanner().scan('api_key = "plain-secret-value"\npassword: hunter2\n')
+    kinds = [finding.kind for finding in findings]
+    assert "key_value" in kinds
+    dumped = json.dumps([finding.to_dict() for finding in findings])
+    assert "plain-secret-value" not in dumped
+    assert "hunter2" not in dumped
+    assert SecretScanner().scan("api_key=[REDACTED]\ntoken: [REDACTED]\n") == ()
+
+
 def test_redact_secrets_and_tracing_redaction() -> None:
     from agi_coding_agent.tracing import redact
 
