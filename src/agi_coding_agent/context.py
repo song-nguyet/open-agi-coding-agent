@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -60,17 +61,26 @@ def _keywords(text: str) -> set[str]:
     }
 
 
-def _list_files(workspace: Path, limit: int) -> tuple[str, ...]:
+def _is_denied(relative: str, denied_paths: tuple[str, ...]) -> bool:
+    return any(fnmatch.fnmatch(relative, pattern) for pattern in denied_paths)
+
+
+def _list_files(
+    workspace: Path, limit: int, denied_paths: tuple[str, ...] = ()
+) -> tuple[str, ...]:
     if limit < 1:
         return ()
     files: list[str] = []
     for path in sorted(workspace.rglob("*")):
         if len(files) >= limit:
             break
+        relative = path.relative_to(workspace).as_posix()
         if any(part in _IGNORED_DIRS for part in path.relative_to(workspace).parts):
             continue
+        if _is_denied(relative, denied_paths):
+            continue
         if path.is_file() and not path.is_symlink():
-            files.append(path.relative_to(workspace).as_posix())
+            files.append(relative)
     return tuple(files)
 
 
@@ -95,6 +105,7 @@ class ContextAssembler:
         scan_for_injection: bool = False,
         scan_for_secrets: bool = False,
         max_injection_findings: int = 20,
+        denied_paths: tuple[str, ...] = (),
     ) -> None:
         if (
             max_chars < 1
@@ -119,6 +130,7 @@ class ContextAssembler:
         self.scan_for_injection = scan_for_injection
         self.scan_for_secrets = scan_for_secrets
         self.max_injection_findings = max_injection_findings
+        self.denied_paths = denied_paths
 
     def build(self, prompt: str, workspace: Path | None = None) -> ContextPacket:
         keywords = _keywords(prompt)
@@ -164,13 +176,15 @@ class ContextAssembler:
         if workspace is not None:
             resolved = workspace.expanduser().resolve(strict=True)
             if resolved.is_dir():
-                files = _list_files(resolved, self.max_files)
+                files = _list_files(resolved, self.max_files, self.denied_paths)
 
         index_refs: list[str] = []
         snippet_lines: list[str] = []
         if self.repository_index is not None and self.max_snippets > 0 and prompt.strip():
             snippets = self.repository_index.search(prompt, max_results=self.max_snippets)
             for snippet in snippets:
+                if _is_denied(snippet.path, self.denied_paths):
+                    continue
                 index_refs.append(f"{snippet.path}:{snippet.start_line}-{snippet.end_line}")
                 snippet_lines.append(
                     f"- {snippet.path}:{snippet.start_line}-{snippet.end_line}\n"
@@ -192,6 +206,8 @@ class ContextAssembler:
                 for symbol in self.symbol_index.search(
                     token, max_results=self.max_symbols - len(symbol_refs)
                 ):
+                    if _is_denied(symbol.path, self.denied_paths):
+                        continue
                     symbol_key = (symbol.path, symbol.line, symbol.qualified_name)
                     if symbol_key in seen_symbols:
                         continue
@@ -210,6 +226,10 @@ class ContextAssembler:
             seen_imports: set[tuple[str, str, str]] = set()
             for edge in self.import_graph.edges:
                 if edge.target_path is None or len(import_refs) >= self.max_imports:
+                    continue
+                if _is_denied(edge.source_path, self.denied_paths) or _is_denied(
+                    edge.target_path, self.denied_paths
+                ):
                     continue
                 haystack = f"{edge.source_path} {edge.target_path} {edge.module}".casefold()
                 if not any(word in haystack for word in keywords):

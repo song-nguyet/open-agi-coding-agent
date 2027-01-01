@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import math
 import re
@@ -66,6 +67,7 @@ class RepositoryIndex:
         max_chunks: int = 5000,
         chunk_lines: int = 40,
         overlap_lines: int = 8,
+        denied_paths: tuple[str, ...] = (),
     ) -> RepositoryIndex:
         if min(max_files, max_file_bytes, max_chunks, chunk_lines) < 1:
             raise RepositoryIndexError("index limits must be positive")
@@ -83,6 +85,11 @@ class RepositoryIndex:
         for path in sorted(root.rglob("*")):
             relative_parts = path.relative_to(root).parts
             if any(part in _IGNORED_DIRS for part in relative_parts):
+                continue
+            if any(
+                fnmatch.fnmatch(Path(*relative_parts).as_posix(), pattern)
+                for pattern in denied_paths
+            ):
                 continue
             if path.is_symlink() or not path.is_file():
                 continue

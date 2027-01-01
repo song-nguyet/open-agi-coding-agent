@@ -127,6 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--imports", action="store_true", help="Include relevant internal import edges in context")
     context.add_argument("--scan-injection", action="store_true", help="Scan assembled context and workspace files")
     context.add_argument("--scan-secrets", action="store_true", help="Scan assembled context and workspace files for secret tokens")
+    context.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     context.add_argument("--max-chars", type=int, default=4000)
     context.add_argument("--json", action="store_true", help="Emit structured JSON")
     skills = subparsers.add_parser("skills", help="List validated skill manifests from a catalog directory")
@@ -290,16 +291,18 @@ def main(argv: list[str] | None = None) -> int:
                     raise ConfigurationError("invalid --allow-command value")
                 if command not in extra_commands:
                     extra_commands.append(command)
+            denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+            if denied_patterns and not (args.allow_write or args.allow_shell):
+                Policy(denied_paths=denied_patterns)
             if args.allow_write or args.allow_shell:
                 allowed_commands = tuple(
                     dict.fromkeys((*DEFAULT_ALLOWED_COMMANDS, *extra_commands))
                 )
-                denied_patterns = [raw.strip() for raw in args.deny_path]
                 policy = Policy(
                     allow_write=args.allow_write,
                     allow_shell=args.allow_shell,
                     allowed_commands=allowed_commands,
-                    denied_paths=tuple(denied_patterns),
+                    denied_paths=denied_patterns,
                 )
                 workspace_path = Path(workspace)
                 toolset: WorkspaceToolset
@@ -317,10 +320,20 @@ def main(argv: list[str] | None = None) -> int:
             if args.index_file is not None:
                 repository_index = RepositoryIndex.load(args.index_file)
             elif args.build_index:
-                repository_index = RepositoryIndex.build(Path(workspace))
+                repository_index = RepositoryIndex.build(
+                    Path(workspace), denied_paths=denied_patterns
+                )
             skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
-            symbol_index = SymbolIndex.build(Path(workspace)) if args.symbols else None
-            import_graph = ImportGraph.build(Path(workspace)) if args.imports else None
+            symbol_index = (
+                SymbolIndex.build(Path(workspace), denied_paths=denied_patterns)
+                if args.symbols
+                else None
+            )
+            import_graph = (
+                ImportGraph.build(Path(workspace), denied_paths=denied_patterns)
+                if args.imports
+                else None
+            )
             has_context_sources = (
                 memory_store is not None
                 or repository_index is not None
@@ -337,6 +350,7 @@ def main(argv: list[str] | None = None) -> int:
                     import_graph=import_graph,
                     scan_for_injection=args.scan_injection,
                     scan_for_secrets=args.scan_secrets,
+                    denied_paths=denied_patterns,
                 ).build(args.prompt, Path(workspace))
                 for secret_finding in packet.secret_findings:
                     print(
@@ -393,15 +407,28 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "context":
             if args.max_chars < 1:
                 raise ConfigurationError("--max-chars must be positive")
+            denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+            if denied_patterns:
+                Policy(denied_paths=denied_patterns)
             memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
             repository_index = None
             if args.index_file is not None:
                 repository_index = RepositoryIndex.load(args.index_file)
             elif args.build_index:
-                repository_index = RepositoryIndex.build(Path(workspace))
+                repository_index = RepositoryIndex.build(
+                    Path(workspace), denied_paths=denied_patterns
+                )
             skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
-            symbol_index = SymbolIndex.build(Path(workspace)) if args.symbols else None
-            import_graph = ImportGraph.build(Path(workspace)) if args.imports else None
+            symbol_index = (
+                SymbolIndex.build(Path(workspace), denied_paths=denied_patterns)
+                if args.symbols
+                else None
+            )
+            import_graph = (
+                ImportGraph.build(Path(workspace), denied_paths=denied_patterns)
+                if args.imports
+                else None
+            )
             packet = ContextAssembler(
                 memory_store=memory_store,
                 skill_catalog=skill_catalog,
@@ -411,6 +438,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_chars=args.max_chars,
                 scan_for_injection=args.scan_injection,
                 scan_for_secrets=args.scan_secrets,
+                denied_paths=denied_patterns,
             ).build(args.prompt, Path(workspace))
             if args.json:
                 print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))

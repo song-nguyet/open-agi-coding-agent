@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import fnmatch
 import json
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -62,6 +63,7 @@ class ImportGraph:
         *,
         max_files: int = 1000,
         max_file_bytes: int = 500_000,
+        denied_paths: tuple[str, ...] = (),
     ) -> ImportGraph:
         if max_files < 1 or max_file_bytes < 1:
             raise ImportGraphError("import graph limits must be positive")
@@ -74,11 +76,14 @@ class ImportGraph:
         files: list[str] = []
         for path in sorted(root.rglob("*.py")):
             relative_parts = path.relative_to(root).parts
+            relative_path = Path(*relative_parts).as_posix()
             if any(part in _IGNORED_DIRS for part in relative_parts):
+                continue
+            if any(fnmatch.fnmatch(relative_path, pattern) for pattern in denied_paths):
                 continue
             if path.is_symlink() or not path.is_file():
                 continue
-            files.append(Path(*relative_parts).as_posix())
+            files.append(relative_path)
         if len(files) > max_files:
             raise ImportGraphError("workspace exceeds import graph file limit")
         module_to_path: dict[str, str] = {}

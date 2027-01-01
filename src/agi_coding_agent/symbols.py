@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import fnmatch
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -176,6 +177,7 @@ class SymbolIndex:
         max_files: int = 1000,
         max_file_bytes: int = 500_000,
         max_symbols: int = 20_000,
+        denied_paths: tuple[str, ...] = (),
     ) -> SymbolIndex:
         if min(max_files, max_file_bytes, max_symbols) < 1:
             raise SymbolIndexError("index limits must be positive")
@@ -189,7 +191,10 @@ class SymbolIndex:
         collected: list[Symbol] = []
         for path in sorted(root.rglob("*.py")):
             relative_parts = path.relative_to(root).parts
+            relative_path = Path(*relative_parts).as_posix()
             if any(part in _IGNORED_DIRS for part in relative_parts):
+                continue
+            if any(fnmatch.fnmatch(relative_path, pattern) for pattern in denied_paths):
                 continue
             if path.is_symlink() or not path.is_file():
                 continue

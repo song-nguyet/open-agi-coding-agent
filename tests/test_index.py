@@ -57,6 +57,19 @@ def test_index_validation_and_limits(tmp_path: Path) -> None:
         RepositoryIndex.build(tmp_path / "missing")
 
 
+def test_index_and_context_respect_denied_paths(tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "secret.txt").write_text("hidden data\n", encoding="utf-8")
+    (ws / "ok.py").write_text("def helper():\n    return 1\n", encoding="utf-8")
+    packet = ContextAssembler(denied_paths=("secret*",)).build("hidden helper", ws)
+    assert "ok.py" in packet.text
+    assert "secret.txt" not in packet.text
+    index = RepositoryIndex.build(ws, denied_paths=("secret*",))
+    assert all(not chunk.path.startswith("secret") for chunk in index.chunks)
+    assert any(chunk.path == "ok.py" for chunk in index.chunks)
+
+
 def test_index_save_load_roundtrip_deterministic(tmp_path: Path) -> None:
     ws = _workspace(tmp_path)
     index = RepositoryIndex.build(ws)
