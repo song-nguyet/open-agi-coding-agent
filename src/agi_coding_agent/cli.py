@@ -373,12 +373,27 @@ def main(argv: list[str] | None = None) -> int:
                     print(warning, file=sys.stderr)
                 if has_context_sources and packet.text:
                     prompt = f"{args.prompt}\n\n{packet.text}"
+            price_input = (
+                args.price_input_per_million
+                if args.price_input_per_million is not None
+                else settings.price_input_per_million
+            )
+            price_output = (
+                args.price_output_per_million
+                if args.price_output_per_million is not None
+                else settings.price_output_per_million
+            )
             pricing = None
-            if args.price_input_per_million is not None or args.price_output_per_million is not None:
-                if args.price_input_per_million is None or args.price_output_per_million is None:
+            if price_input is not None or price_output is not None:
+                if price_input is None or price_output is None:
                     raise ConfigurationError("both price input and output per million are required")
-                pricing = Pricing(args.price_input_per_million, args.price_output_per_million)
-            if args.max_cost_usd is not None and pricing is None:
+                pricing = Pricing(price_input, price_output)
+            effective_max_cost = (
+                args.max_cost_usd
+                if args.max_cost_usd is not None
+                else settings.max_cost_usd
+            )
+            if effective_max_cost is not None and pricing is None:
                 raise ConfigurationError(
                     "price input/output per million are required when --max-cost-usd is set"
                 )
@@ -387,9 +402,13 @@ def main(argv: list[str] | None = None) -> int:
                 max_steps=settings.max_steps,
                 max_tokens=settings.max_tokens,
                 timeout_seconds=settings.timeout_seconds,
-                max_context_chars=args.max_context_chars,
+                max_context_chars=(
+                    args.max_context_chars
+                    if args.max_context_chars is not None
+                    else settings.max_context_chars
+                ),
                 pricing=pricing,
-                max_cost_usd=args.max_cost_usd,
+                max_cost_usd=effective_max_cost,
             ).run(
                 Task(prompt=prompt, workspace=workspace),
                 provider=provider,
