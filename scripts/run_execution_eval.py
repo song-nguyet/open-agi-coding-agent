@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from pathlib import Path
 
-from agi_coding_agent.context import ContextAssembler
+from agi_coding_agent.context import ContextAssembler, format_context_warnings
 from agi_coding_agent.execution import ExecutionRunner, agent_solver, load_execution_tasks
 from agi_coding_agent.imports import ImportGraph
 from agi_coding_agent.index import RepositoryIndex
@@ -51,6 +52,7 @@ def main() -> int:
     parser.add_argument("--imports", action="store_true")
     parser.add_argument("--scan-injection", action="store_true")
     parser.add_argument("--scan-secrets", action="store_true")
+    parser.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     parser.add_argument("--context-workspace", type=Path, default=Path("."))
     parser.add_argument("--trace", type=Path, help="Write redacted JSONL events")
     parser.add_argument("--trajectory", type=Path, help="Append redacted trajectory metadata JSONL")
@@ -68,15 +70,28 @@ def main() -> int:
     if args.max_cost_usd is not None and pricing is None:
         raise ValueError("price input/output per million are required when --max-cost-usd is set")
     context_provider = None
+    denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+    if denied_patterns:
+        Policy(denied_paths=denied_patterns)
     memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
     skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
     repository_index = None
     if args.index_file is not None:
         repository_index = RepositoryIndex.load(args.index_file)
     elif args.build_index:
-        repository_index = RepositoryIndex.build(args.context_workspace)
-    symbol_index = SymbolIndex.build(args.context_workspace) if args.symbols else None
-    import_graph = ImportGraph.build(args.context_workspace) if args.imports else None
+        repository_index = RepositoryIndex.build(
+            args.context_workspace, denied_paths=denied_patterns
+        )
+    symbol_index = (
+        SymbolIndex.build(args.context_workspace, denied_paths=denied_patterns)
+        if args.symbols
+        else None
+    )
+    import_graph = (
+        ImportGraph.build(args.context_workspace, denied_paths=denied_patterns)
+        if args.imports
+        else None
+    )
     if (
         memory_store is not None
         or skill_catalog is not None
@@ -92,10 +107,14 @@ def main() -> int:
             import_graph=import_graph,
             scan_for_injection=args.scan_injection,
             scan_for_secrets=args.scan_secrets,
+            denied_paths=denied_patterns,
         )
-        context_provider = lambda prompt: assembler.build(
-            prompt, args.context_workspace
-        ).text
+
+        def context_provider(prompt: str) -> str:
+            packet = assembler.build(prompt, args.context_workspace)
+            for warning in format_context_warnings(packet):
+                print(warning, file=sys.stderr)
+            return packet.text
     trace_sink = JsonlTraceSink(args.trace) if args.trace is not None else None
     solver = agent_solver(
         _provider(args.provider),
