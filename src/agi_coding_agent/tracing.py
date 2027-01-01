@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Protocol
 
 from .models import Event
+from .secrets import redact_secrets
 
-_SECRET_PATTERN = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization)(\s*[=:]\s*)([^\s,;]+)")
 _SECRET_KEY_PATTERN = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization)")
 
 
@@ -18,9 +18,7 @@ class TraceError(ValueError):
 
 
 def redact(value: object, limit: int = 4096) -> str:
-    text = str(value)
-    text = _SECRET_PATTERN.sub(r"\1\2[REDACTED]", text)
-    return text[:limit]
+    return redact_secrets(str(value), limit)
 
 
 class EventSink(Protocol):

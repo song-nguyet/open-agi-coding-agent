@@ -36,6 +36,7 @@ from .registry import ToolRegistry
 from .reviewer import DiffReviewer
 from .runtime import Pricing, resolve_pricing
 from .sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
+from .secrets import SecretScanner
 from .skills import SkillCatalog
 from .symbols import SymbolIndex, find_references
 from .tools import WorkspaceTools
@@ -154,6 +155,10 @@ def build_parser() -> argparse.ArgumentParser:
     imports.add_argument("directory", type=Path)
     imports.add_argument("--cycles", action="store_true")
     imports.add_argument("--json", action="store_true")
+    scan_secrets = subparsers.add_parser("scan-secrets", help="Scan a text file for secret tokens")
+    scan_secrets.add_argument("path", type=Path)
+    scan_secrets.add_argument("--max-findings", type=int, default=50)
+    scan_secrets.add_argument("--json", action="store_true")
     scan_injection = subparsers.add_parser("scan-injection", help="Scan a text file for prompt-injection patterns")
     scan_injection.add_argument("path", type=Path)
     scan_injection.add_argument("--max-findings", type=int, default=50)
@@ -420,6 +425,23 @@ def main(argv: list[str] | None = None) -> int:
                         f"{' (relative)' if edge.relative else ''}{suffix}"
                     )
             return 0
+        if args.command == "scan-secrets":
+            text = _read_text_file(args.path, "text")
+            secret_findings = SecretScanner().scan(text, max_findings=args.max_findings)
+            secret_payload = {
+                "file": str(args.path),
+                "findings": [finding.to_dict() for finding in secret_findings],
+            }
+            if args.json:
+                print(json.dumps(secret_payload, indent=2, sort_keys=True))
+            else:
+                if not secret_findings:
+                    print("no secrets found")
+                for secret_item in secret_findings:
+                    print(
+                        f"line {secret_item.line}: {secret_item.kind} {secret_item.excerpt}"
+                    )
+            return 1 if secret_findings else 0
         if args.command == "scan-injection":
             text = _read_text_file(args.path, "text")
             findings = InjectionScanner().scan(text, max_findings=args.max_findings)

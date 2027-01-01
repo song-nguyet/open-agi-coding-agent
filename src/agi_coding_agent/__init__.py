@@ -96,6 +96,7 @@ from .sandbox import (
     SandboxResult,
     docker_sandbox_factory,
 )
+from .secrets import SecretFinding, SecretScanError, SecretScanner, redact_secrets
 from .self_improve import (
     ABResult,
     ABRunner,
@@ -222,6 +223,9 @@ __all__ = [
     "SandboxedWorkspaceTools",
     "SearchHit",
     "SearchSnippet",
+    "SecretFinding",
+    "SecretScanError",
+    "SecretScanner",
     "SequentialWorkflow",
     "Settings",
     "SkillCandidate",
@@ -270,6 +274,7 @@ __all__ = [
     "promotion_fingerprint",
     "records_from_execution_report",
     "records_from_verified_result",
+    "redact_secrets",
     "render_comparison",
     "resolve_pricing",
     "submit_approved_draft",

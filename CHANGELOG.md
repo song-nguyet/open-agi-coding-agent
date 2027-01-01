@@ -98,6 +98,7 @@
 - Added deterministic repository overview analysis and CLI `overview`.
 - Added extended `find_imports` tool for import edges and cycles.
 - Added verified-result trajectory recording and `run_verified_task.py --trajectory`.
+- Added secret token scanner/redaction across tracing and CLI `scan-secrets`.
 
 ## 0.1.0-dev0
 
