@@ -75,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--symbols", action="store_true", help="Include relevant Python symbols in context")
     run.add_argument("--imports", action="store_true", help="Include relevant internal import edges in context")
     run.add_argument("--scan-injection", action="store_true", help="Warn about prompt-injection patterns in context")
+    run.add_argument("--scan-secrets", action="store_true", help="Warn about secret tokens in context")
     run.add_argument("--max-context-chars", type=int, default=None)
     run.add_argument("--max-cost-usd", type=float, default=None)
     run.add_argument("--price-input-per-million", type=float, default=None)
@@ -311,14 +312,21 @@ def main(argv: list[str] | None = None) -> int:
                 or skill_catalog is not None
                 or symbol_index is not None
             )
-            if has_context_sources or args.scan_injection:
+            if has_context_sources or args.scan_injection or args.scan_secrets:
                 packet = ContextAssembler(
                     memory_store=memory_store,
                     skill_catalog=skill_catalog,
                     repository_index=repository_index,
                     symbol_index=symbol_index,
                     scan_for_injection=args.scan_injection,
+                    scan_for_secrets=args.scan_secrets,
                 ).build(args.prompt, Path(workspace))
+                for secret_finding in packet.secret_findings:
+                    print(
+                        f"warning: secret token {secret_finding.kind} "
+                        f"in context line {secret_finding.line}: {secret_finding.excerpt}",
+                        file=sys.stderr,
+                    )
                 for finding in packet.injection_findings:
                     print(
                         "warning: prompt injection pattern "

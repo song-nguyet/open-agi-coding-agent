@@ -81,3 +81,17 @@ def test_context_assembler_and_cli_can_scan_secrets(tmp_path, capsys) -> None:
     )
     payload = json.loads(capsys.readouterr().out)
     assert payload["secret_findings"]
+
+
+def test_cli_run_warns_on_secret_context(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "leak.txt").write_text("ghp_" + "G" * 30 + "\n", encoding="utf-8")
+    assert main(["run", "read leak", "--workspace", str(ws), "--scan-secrets", "--json"]) == 0
+    captured = capsys.readouterr()
+    assert "warning: secret token github_token" in captured.err
+    assert "G" * 30 not in captured.err
+    payload = json.loads(captured.out)
+    assert payload["status"] == "completed"

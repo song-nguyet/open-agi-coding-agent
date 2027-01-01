@@ -101,6 +101,7 @@
 - Added secret token scanner/redaction across tracing and CLI `scan-secrets`.
 - Extended repository overview with optional bounded secret scanning (`--scan-secrets`).
 - Added `ContextAssembler(scan_for_secrets=True)` / `context --scan-secrets` findings.
+- Added `run --scan-secrets` context warnings.
 
 ## 0.1.0-dev0
 
