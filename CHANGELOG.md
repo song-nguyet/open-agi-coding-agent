@@ -78,6 +78,7 @@
 - Added `--deny-path` filtering to repository overview analysis and CLI, excluding denied files from counts, symbols, imports, and secret/injection scans.
 - Added `--deny-path` filtering to `symbols` (including `find_references`) and `imports` CLI commands.
 - Added shared `format_context_warnings` and printed context injection/secret warnings from verified-task, fix-pipeline, best-of-N, and improvement-cycle scripts.
+- Added `--deny-path` and context injection/secret warnings to `scripts/run_roles.py`.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.

@@ -5,13 +5,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 
-from agi_coding_agent.context import ContextAssembler
+from agi_coding_agent.context import ContextAssembler, format_context_warnings
 from agi_coding_agent.imports import ImportGraph
 from agi_coding_agent.index import RepositoryIndex
 from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.multi_agent import SequentialWorkflow
+from agi_coding_agent.policy import Policy
 from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.roles import ProviderRoleRunner
 from agi_coding_agent.runtime import resolve_pricing
@@ -57,6 +59,7 @@ def main() -> int:
     parser.add_argument("--imports", action="store_true")
     parser.add_argument("--scan-injection", action="store_true")
     parser.add_argument("--scan-secrets", action="store_true")
+    parser.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     parser.add_argument("--output", type=Path, default=Path("build/roles-result.json"))
     args = parser.parse_args()
     roles = tuple(part.strip() for part in args.roles.split(",") if part.strip())
@@ -76,15 +79,28 @@ def main() -> int:
             pricing=pricing,
             max_cost_usd=max_cost_usd,
         )
+        denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+        if denied_patterns:
+            Policy(denied_paths=denied_patterns)
         memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
         skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
         repository_index = None
         if args.index_file is not None:
             repository_index = RepositoryIndex.load(args.index_file)
         elif args.build_index:
-            repository_index = RepositoryIndex.build(args.workspace)
-        symbol_index = SymbolIndex.build(args.workspace) if args.symbols else None
-        import_graph = ImportGraph.build(args.workspace) if args.imports else None
+            repository_index = RepositoryIndex.build(
+                args.workspace, denied_paths=denied_patterns
+            )
+        symbol_index = (
+            SymbolIndex.build(args.workspace, denied_paths=denied_patterns)
+            if args.symbols
+            else None
+        )
+        import_graph = (
+            ImportGraph.build(args.workspace, denied_paths=denied_patterns)
+            if args.imports
+            else None
+        )
         prompt_text = args.prompt
         if (
             memory_store is not None
@@ -103,7 +119,10 @@ def main() -> int:
                 import_graph=import_graph,
                 scan_for_injection=args.scan_injection,
                 scan_for_secrets=args.scan_secrets,
+                denied_paths=denied_patterns,
             ).build(args.prompt, args.workspace)
+            for warning in format_context_warnings(packet):
+                print(warning, file=sys.stderr)
             if packet.text:
                 prompt_text = f"{args.prompt}\n\n{packet.text}"
         result = SequentialWorkflow(roles=roles).run("roles-task", prompt_text, runner)
