@@ -11,6 +11,7 @@ from .models import Event
 from .secrets import redact_secrets
 
 _SECRET_KEY_PATTERN = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization)")
+MAX_TRACE_BYTES = 5_000_000
 
 
 class TraceError(ValueError):
@@ -78,11 +79,15 @@ def load_trace(path: Path, limit: int = 1000) -> tuple[Event, ...]:
         raise TraceError("trace limit must be positive")
     if path.is_symlink() or not path.is_file():
         raise TraceError("trace path must be a regular file")
-    events: list[Event] = []
     try:
+        if path.stat().st_size > MAX_TRACE_BYTES:
+            raise TraceError("trace log exceeds size limit")
         lines = path.read_text(encoding="utf-8").splitlines()
+    except TraceError:
+        raise
     except (OSError, UnicodeDecodeError) as exc:
         raise TraceError("cannot read trace log") from exc
+    events: list[Event] = []
     for line in lines:
         if not line.strip():
             continue

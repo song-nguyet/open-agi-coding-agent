@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Bounded trace log loading with a size limit before parsing JSONL events.
 - Fixed conversation-history trimming to keep assistant tool calls and tool results together (clipping the latest tool result rather than leaving orphaned tool messages).
 - Rejected non-finite retry delay bounds in `RetryProvider`.
 - Validated normalized `--deny-path` patterns in `scripts/build_repo_index.py`.

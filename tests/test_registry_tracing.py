@@ -83,3 +83,17 @@ def test_trace_viewer_rejects_malformed_or_oversized_logs(tmp_path, capsys) -> N
     )
     assert main(["trace", str(too_many), "--limit", "2"]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_load_trace_rejects_oversized_files(tmp_path, monkeypatch) -> None:
+    from agi_coding_agent import tracing
+    from agi_coding_agent.tracing import TraceError, load_trace
+
+    path = tmp_path / "trace.jsonl"
+    path.write_text(
+        '{"event_type":"x","message":"m","timestamp":"t","metadata":{}}\n' * 5,
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(tracing, "MAX_TRACE_BYTES", 100)
+    with pytest.raises(TraceError):
+        load_trace(path)
