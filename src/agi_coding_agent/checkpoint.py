@@ -201,6 +201,25 @@ class WorkspaceCheckpoint:
             )
         return tuple(checkpoints)
 
+    def verify(self, checkpoint_id: str) -> tuple[str, ...]:
+        """Verify stored checkpoint files against manifest sizes and hashes."""
+        entries = self._load(checkpoint_id)
+        files_dir = self.store_dir / checkpoint_id / "files"
+        issues: list[str] = []
+        for relative, entry in sorted(entries.items()):
+            source = files_dir / relative
+            if source.is_symlink() or not source.is_file():
+                issues.append(f"missing: {relative}")
+                continue
+            try:
+                data = source.read_bytes()
+            except OSError:
+                issues.append(f"unreadable: {relative}")
+                continue
+            if hashlib.sha256(data).hexdigest() != entry.sha256:
+                issues.append(f"checksum mismatch: {relative}")
+        return tuple(issues)
+
     def diff(self, checkpoint_id: str) -> tuple[tuple[str, str], ...]:
         saved = self._load(checkpoint_id)
         current_entries = {relative: path for relative, path in self._iter_current()}

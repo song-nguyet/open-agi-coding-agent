@@ -143,6 +143,7 @@
 - Enabled extended toolset by default in verified/best-of-N/pipeline runners with `agent_solver(extended_tools=...)` opt-in.
 - Added `--extended-tools/--no-extended-tools` to execution eval and improvement-cycle scripts.
 - Added trajectory recording for best-of-N and fix-pipeline results.
+- Added `WorkspaceCheckpoint.verify` and CLI `checkpoint verify` integrity checks.
 
 ## 0.1.0-dev0
 

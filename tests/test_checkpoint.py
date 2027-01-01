@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -150,3 +151,71 @@ def test_checkpoint_delete_removes_snapshot_and_rejects_missing(tmp_path: Path) 
         cp.delete(manifest.checkpoint_id)
     with pytest.raises(CheckpointError):
         cp.delete("../escape")
+
+
+def test_checkpoint_verify_detects_corruption_and_cli(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    store = tmp_path / "cp"
+    cp = WorkspaceCheckpoint(workspace, store)
+    manifest = cp.create()
+    assert cp.verify(manifest.checkpoint_id) == ()
+    stored = store / manifest.checkpoint_id / "files" / "a.txt"
+    stored.write_text("corrupt\n", encoding="utf-8")
+    issues = cp.verify(manifest.checkpoint_id)
+    assert issues == ("checksum mismatch: a.txt",)
+    assert (
+        main(
+            [
+                "checkpoint",
+                "verify",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                manifest.checkpoint_id,
+                "--json",
+            ]
+        )
+        == 1
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is False
+    assert payload["issues"] == ["checksum mismatch: a.txt"]
+    stored.write_text("one\n", encoding="utf-8")
+    assert (
+        main(
+            [
+                "checkpoint",
+                "verify",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                manifest.checkpoint_id,
+            ]
+        )
+        == 0
+    )
+    assert "ok" in capsys.readouterr().out
+    assert (
+        main(
+            [
+                "checkpoint",
+                "verify",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                "missing",
+            ]
+        )
+        == 2
+    )
+    assert "error:" in capsys.readouterr().err

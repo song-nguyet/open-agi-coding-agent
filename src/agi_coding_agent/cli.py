@@ -158,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     memory_delete.add_argument("--record-id", required=True)
     checkpoint = subparsers.add_parser("checkpoint", help="Create, diff, patch, or restore workspace checkpoints")
     checkpoint_sub = checkpoint.add_subparsers(dest="checkpoint_command", required=True)
-    for action in ("create", "diff", "patch", "restore", "list", "delete"):
+    for action in ("create", "diff", "patch", "restore", "list", "delete", "verify"):
         sub = checkpoint_sub.add_parser(action)
         sub.add_argument("--workspace", type=Path, required=True)
         sub.add_argument("--store", type=Path, required=True)
@@ -168,7 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--max-chars", type=int, default=20_000)
         if action == "restore":
             sub.add_argument("--dry-run", action="store_true")
-        if action in {"create", "diff", "patch", "list"}:
+        if action in {"create", "diff", "patch", "list", "verify"}:
             sub.add_argument("--json", action="store_true")
     overview = subparsers.add_parser("overview", help="Summarize repository structure and safety signals")
     overview.add_argument("directory", type=Path)
@@ -669,6 +669,21 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "checkpoint":
             cp = WorkspaceCheckpoint(args.workspace, args.store)
+            if args.checkpoint_command == "verify":
+                issues = cp.verify(args.checkpoint_id)
+                payload = {
+                    "checkpoint_id": args.checkpoint_id,
+                    "ok": not issues,
+                    "issues": list(issues),
+                }
+                if args.json:
+                    print(json.dumps(payload, indent=2, sort_keys=True))
+                elif issues:
+                    for issue in issues:
+                        print(issue)
+                else:
+                    print("ok")
+                return 0 if not issues else 1
             if args.checkpoint_command == "delete":
                 cp.delete(args.checkpoint_id)
                 print(f"deleted {args.checkpoint_id}")
