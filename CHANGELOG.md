@@ -105,6 +105,7 @@
 - Fixed `run --imports` to actually build and include the import graph; added `--imports` to verified-task script.
 - Added optional line-range reads to the `read_file` tool with argument validation.
 - Added keyword-ranked `MemoryStore.search` and CLI `memory search`.
+- Added glob-based `Policy.denied_paths` and CLI `run --deny-path` protection.
 
 ## 0.1.0-dev0
 

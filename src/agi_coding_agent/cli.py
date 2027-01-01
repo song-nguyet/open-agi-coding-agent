@@ -58,6 +58,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--allow-write", action="store_true", help="Grant workspace file write tools")
     run.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tools in Docker sandbox")
     run.add_argument(
+        "--deny-path",
+        action="append",
+        default=[],
+        help="Relative workspace path pattern denied to tools (repeatable)",
+    )
+    run.add_argument(
         "--allow-command",
         action="append",
         default=[],
@@ -288,10 +294,12 @@ def main(argv: list[str] | None = None) -> int:
                 allowed_commands = tuple(
                     dict.fromkeys((*DEFAULT_ALLOWED_COMMANDS, *extra_commands))
                 )
+                denied_patterns = [raw.strip() for raw in args.deny_path]
                 policy = Policy(
                     allow_write=args.allow_write,
                     allow_shell=args.allow_shell,
                     allowed_commands=allowed_commands,
+                    denied_paths=tuple(denied_patterns),
                 )
                 workspace_path = Path(workspace)
                 toolset: WorkspaceToolset

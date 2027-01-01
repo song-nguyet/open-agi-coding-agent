@@ -28,3 +28,28 @@ def test_write_requires_explicit_policy(workspace: Path) -> None:
     tools = WorkspaceTools(workspace, Policy(allow_write=True))
     tools.write_file("new.txt", "yes")
     assert (workspace / "new.txt").read_text(encoding="utf-8") == "yes"
+
+
+def test_policy_denied_path_patterns_block_read_and_write(workspace: Path) -> None:
+    (workspace / "secrets").mkdir()
+    (workspace / "secrets" / "key.txt").write_text("hidden", encoding="utf-8")
+    (workspace / "app.env").write_text("A=1\n", encoding="utf-8")
+    policy = Policy(
+        allow_write=True,
+        denied_paths=("secrets/*", "*.env"),
+    )
+    tools = WorkspaceTools(workspace, policy)
+    with pytest.raises(PolicyViolation):
+        tools.read_file("secrets/key.txt")
+    with pytest.raises(PolicyViolation):
+        tools.read_file("app.env")
+    with pytest.raises(PolicyViolation):
+        tools.write_file("other.env", "no")
+    tools.write_file("safe.txt", "yes")
+    assert tools.read_file("safe.txt") == "yes"
+    with pytest.raises(ValueError):
+        Policy(denied_paths=("",))
+    with pytest.raises(ValueError):
+        Policy(denied_paths=("/absolute",))
+    with pytest.raises(ValueError):
+        Policy(denied_paths=("../escape",))

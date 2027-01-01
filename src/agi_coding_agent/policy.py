@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +21,17 @@ class Policy:
     allowed_commands: tuple[str, ...] = DEFAULT_ALLOWED_COMMANDS
     max_output_bytes: int = 64_000
     max_file_bytes: int = 1_000_000
+    denied_paths: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        for pattern in self.denied_paths:
+            if (
+                not pattern
+                or pattern.startswith("/")
+                or "\\" in pattern
+                or ".." in Path(pattern).parts
+            ):
+                raise ValueError("denied path patterns must be relative workspace patterns")
 
     def workspace_path(self, workspace: Path, candidate: str | Path) -> Path:
         root = workspace.expanduser().resolve(strict=True)
@@ -39,6 +51,9 @@ class Policy:
             resolved.relative_to(root)
         except ValueError as exc:
             raise PolicyViolation("path resolves outside the approved workspace") from exc
+        relative = resolved.relative_to(root).as_posix()
+        if any(fnmatch.fnmatch(relative, pattern) for pattern in self.denied_paths):
+            raise PolicyViolation("path is denied by policy")
         return resolved
 
     def require_write(self) -> None:
