@@ -12,6 +12,8 @@ from .memory import MemoryRecord, MemoryStore
 from .memory_mining import MemoryCandidate
 from .models import utc_now
 
+MAX_CANDIDATE_BYTES = 5_000_000
+
 
 class MemoryApprovalError(ValueError):
     """Raised when a memory candidate file is invalid."""
@@ -29,9 +31,15 @@ def memory_candidate_fingerprint(candidate: MemoryCandidate) -> str:
 
 
 def load_memory_candidates(path: Path) -> tuple[MemoryCandidate, ...]:
+    if path.is_symlink() or not path.is_file():
+        raise MemoryApprovalError("memory candidate file must be a regular file")
     try:
+        if path.stat().st_size > MAX_CANDIDATE_BYTES:
+            raise MemoryApprovalError("memory candidate file exceeds size limit")
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except MemoryApprovalError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise MemoryApprovalError("memory candidate file is invalid") from exc
     if not isinstance(payload, dict) or payload.get("schema_version") != 1:
         raise MemoryApprovalError("unsupported memory candidate schema")

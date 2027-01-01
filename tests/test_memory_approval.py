@@ -145,3 +145,23 @@ def test_export_and_load_memory_candidates_roundtrip(tmp_path: Path) -> None:
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError):
         load_memory_candidates(path)
+
+
+def test_load_memory_candidates_rejects_symlink_and_oversized_file(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from agi_coding_agent import memory_approval
+    from agi_coding_agent.memory_approval import MemoryApprovalError
+
+    path = tmp_path / "candidates.json"
+    path.write_text(
+        json.dumps({"schema_version": 1, "total": 0, "candidates": []}),
+        encoding="utf-8",
+    )
+    link = tmp_path / "link.json"
+    link.symlink_to(path)
+    with pytest.raises(MemoryApprovalError):
+        load_memory_candidates(link)
+    monkeypatch.setattr(memory_approval, "MAX_CANDIDATE_BYTES", 10)
+    with pytest.raises(MemoryApprovalError):
+        load_memory_candidates(path)

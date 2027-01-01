@@ -19,6 +19,7 @@ Status = Literal["passed", "failed", "error", "cancelled", "planned"]
 VALID_STATUSES = {"passed", "failed", "error", "cancelled", "planned"}
 _HEX_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 _SECRET_KEY = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization)")
+MAX_TRAJECTORY_BYTES = 5_000_000
 
 
 class TrajectoryError(ValueError):
@@ -279,18 +280,28 @@ class TrajectoryStore:
             return ()
         if not self.path.is_file() or self.path.is_symlink():
             raise TrajectoryError("trajectory path must be a regular file")
+        try:
+            if self.path.stat().st_size > MAX_TRAJECTORY_BYTES:
+                raise TrajectoryError("trajectory file exceeds size limit")
+        except OSError as exc:
+            raise TrajectoryError("trajectory file could not be read") from exc
         records: list[TrajectoryRecord] = []
-        with self.path.open(encoding="utf-8") as handle:
-            for line in handle:
-                if not line.strip():
-                    continue
-                try:
-                    data = json.loads(line)
-                except json.JSONDecodeError as exc:
-                    raise TrajectoryError("trajectory file contains invalid JSON") from exc
-                if not isinstance(data, dict):
-                    raise TrajectoryError("trajectory file must contain JSON objects")
-                records.append(TrajectoryRecord.from_dict(data))
+        try:
+            with self.path.open(encoding="utf-8") as handle:
+                for line in handle:
+                    if not line.strip():
+                        continue
+                    try:
+                        data = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise TrajectoryError("trajectory file contains invalid JSON") from exc
+                    if not isinstance(data, dict):
+                        raise TrajectoryError("trajectory file must contain JSON objects")
+                    records.append(TrajectoryRecord.from_dict(data))
+        except TrajectoryError:
+            raise
+        except (OSError, UnicodeDecodeError) as exc:
+            raise TrajectoryError("trajectory file could not be read") from exc
         return tuple(records)
 
     def failed(self) -> tuple[TrajectoryRecord, ...]:

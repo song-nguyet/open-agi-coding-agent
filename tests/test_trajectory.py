@@ -220,3 +220,13 @@ def test_records_from_best_of_n_result_maps_samples() -> None:
     assert dict(records[0].metadata)["restored"] == "true"
     assert records[1].tokens_used == 2
     assert records[0].record_id != records[1].record_id
+
+
+def test_store_rejects_oversized_trajectory_file(tmp_path: Path, monkeypatch) -> None:
+    from agi_coding_agent import trajectory
+
+    store = TrajectoryStore(tmp_path / "trajectory.jsonl")
+    store.path.write_text(json.dumps(_record().to_dict()) + "\n", encoding="utf-8")
+    monkeypatch.setattr(trajectory, "MAX_TRAJECTORY_BYTES", 50)
+    with pytest.raises(TrajectoryError):
+        store.records()
