@@ -28,9 +28,13 @@ class SearchHit:
 
 class RepositoryReader:
     def __init__(self, workspace: Path, policy: Policy | None = None) -> None:
-        self.workspace = workspace.expanduser().resolve(strict=True)
-        if not self.workspace.is_dir():
+        try:
+            resolved = workspace.expanduser().resolve(strict=True)
+        except OSError as exc:
+            raise ValueError("workspace does not exist") from exc
+        if not resolved.is_dir():
             raise ValueError("workspace must be a directory")
+        self.workspace = resolved
         self.policy = policy or Policy()
 
     def read(self, relative_path: str, max_bytes: int | None = None) -> FileContent:

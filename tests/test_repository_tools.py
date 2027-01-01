@@ -198,3 +198,10 @@ def test_repository_search_skips_files_over_byte_budget(workspace: Path) -> None
     reader = RepositoryReader(workspace, Policy())
     hits = reader.search("needle", max_bytes=50)
     assert [(hit.path, hit.line) for hit in hits] == [("z_small.txt", 1)]
+
+
+def test_repository_reader_rejects_missing_workspace(tmp_path: Path) -> None:
+    from agi_coding_agent.repository import RepositoryReader
+
+    with pytest.raises(ValueError):
+        RepositoryReader(tmp_path / "missing")

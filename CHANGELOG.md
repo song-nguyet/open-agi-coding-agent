@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Made `RepositoryReader` report missing workspaces as `ValueError` so CLI `files`/`search` return a clean error instead of a traceback.
 - Bounded trajectory and memory-candidate file reads with size checks and symlink/non-regular-file rejection.
 - Bounded trace log loading with a size limit before parsing JSONL events.
 - Fixed conversation-history trimming to keep assistant tool calls and tool results together (clipping the latest tool result rather than leaving orphaned tool messages).

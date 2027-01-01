@@ -1379,3 +1379,11 @@ def test_cli_text_inputs_reject_oversized_and_symlink(tmp_path, capsys) -> None:
     link.symlink_to(real)
     assert main(["scan-secrets", str(link)]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_files_and_search_handle_missing_workspace(tmp_path, capsys) -> None:
+    missing = str(tmp_path / "missing")
+    assert main(["files", "--workspace", missing]) == 2
+    assert "error:" in capsys.readouterr().err
+    assert main(["search", "needle", "--workspace", missing]) == 2
+    assert "error:" in capsys.readouterr().err
