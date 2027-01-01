@@ -76,10 +76,17 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
         ToolSpec(
             "read_file",
             "read",
-            "Read a UTF-8 file inside the approved workspace.",
-            _object_schema({"path": {"type": "string"}}, ["path"]),
+            "Read a UTF-8 file inside the approved workspace, optionally limited to line range.",
+            _object_schema(
+                {
+                    "path": {"type": "string"},
+                    "start_line": {"type": "integer", "minimum": 1},
+                    "end_line": {"type": "integer", "minimum": 1},
+                },
+                ["path"],
+            ),
         ),
-        lambda args: tools.read_file(_string_arg(args, "path")),
+        lambda args: _read_file(tools, args),
     )
     registry.register(
         ToolSpec(
@@ -268,6 +275,27 @@ def _string_arg(args: dict[str, Any], key: str) -> str:
     if not isinstance(value, str):
         raise ToolArgumentError(f"{key} must be a string")
     return value
+
+
+def _read_file(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    content = tools.read_file(_string_arg(args, "path"))
+    start = args.get("start_line")
+    end = args.get("end_line")
+    if start is None and end is None:
+        return content
+    if start is not None and (
+        isinstance(start, bool) or not isinstance(start, int) or start < 1
+    ):
+        raise ToolArgumentError("start_line must be a positive integer")
+    if end is not None and (
+        isinstance(end, bool) or not isinstance(end, int) or end < 1
+    ):
+        raise ToolArgumentError("end_line must be a positive integer")
+    if start is not None and end is not None and end < start:
+        raise ToolArgumentError("end_line must be >= start_line")
+    lines = content.splitlines()
+    first = (start or 1) - 1
+    return "\n".join(lines[first:end])
 
 
 def _write(tools: WorkspaceToolset, args: dict[str, Any]) -> str:

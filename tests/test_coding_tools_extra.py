@@ -90,3 +90,30 @@ def test_sandboxed_policy_violation_is_caught_by_registry(workspace: Path) -> No
     tools = SandboxedWorkspaceTools(workspace, policy, FakeSandbox())
     with pytest.raises(PolicyViolation):
         tools.run_shell(["/usr/bin/pytest"])
+
+
+def test_read_file_tool_supports_line_ranges(workspace: Path) -> None:
+    (workspace / "lines.txt").write_text("one\ntwo\nthree\n", encoding="utf-8")
+    registry = workspace_registry(WorkspaceTools(workspace, Policy()))
+    full = registry.invoke(ToolCall("r0", "read_file", {"path": "lines.txt"}), Policy())
+    assert full.ok and full.output == "one\ntwo\nthree\n"
+    ranged = registry.invoke(
+        ToolCall("r1", "read_file", {"path": "lines.txt", "start_line": 2, "end_line": 3}),
+        Policy(),
+    )
+    assert ranged.ok and ranged.output == "two\nthree"
+    start_only = registry.invoke(
+        ToolCall("r2", "read_file", {"path": "lines.txt", "start_line": 2}), Policy()
+    )
+    assert start_only.ok and start_only.output == "two\nthree"
+    end_only = registry.invoke(
+        ToolCall("r3", "read_file", {"path": "lines.txt", "end_line": 1}), Policy()
+    )
+    assert end_only.ok and end_only.output == "one"
+    for bad in (
+        {"path": "lines.txt", "start_line": 0},
+        {"path": "lines.txt", "start_line": True},
+        {"path": "lines.txt", "start_line": 3, "end_line": 2},
+        {"path": "lines.txt", "end_line": "2"},
+    ):
+        assert registry.invoke(ToolCall("bad", "read_file", bad), Policy()).ok is False

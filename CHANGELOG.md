@@ -103,6 +103,7 @@
 - Added `ContextAssembler(scan_for_secrets=True)` / `context --scan-secrets` findings.
 - Added `run --scan-secrets` context warnings.
 - Fixed `run --imports` to actually build and include the import graph; added `--imports` to verified-task script.
+- Added optional line-range reads to the `read_file` tool with argument validation.
 
 ## 0.1.0-dev0
 
