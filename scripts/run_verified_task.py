@@ -58,6 +58,8 @@ def main() -> int:
     parser.add_argument("--symbols", action="store_true")
     parser.add_argument("--imports", action="store_true")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
+    parser.add_argument("--scan-injection", action="store_true")
+    parser.add_argument("--scan-secrets", action="store_true")
     args = parser.parse_args()
     denied_patterns = tuple(raw.strip() for raw in args.deny_path)
     if denied_patterns:
@@ -102,6 +104,8 @@ def main() -> int:
         or repository_index is not None
         or symbol_index is not None
         or import_graph is not None
+        or args.scan_injection
+        or args.scan_secrets
     ):
         assembler = ContextAssembler(
             memory_store=memory_store,
@@ -110,6 +114,8 @@ def main() -> int:
             symbol_index=symbol_index,
             import_graph=import_graph,
             denied_paths=denied_patterns,
+            scan_for_injection=args.scan_injection,
+            scan_for_secrets=args.scan_secrets,
         )
         def context_provider(prompt: str) -> str:
             packet = assembler.build(prompt, args.workspace)

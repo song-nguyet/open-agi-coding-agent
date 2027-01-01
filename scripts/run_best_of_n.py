@@ -97,6 +97,8 @@ def main() -> int:
         or repository_index is not None
         or symbol_index is not None
         or import_graph is not None
+        or args.scan_injection
+        or args.scan_secrets
     ):
         assembler = ContextAssembler(
             memory_store=memory_store,

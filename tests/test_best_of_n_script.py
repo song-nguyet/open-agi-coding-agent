@@ -89,3 +89,57 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
     assert seen["policy"].denied_paths == ("secret*",)
     assert seen["extended_tools"] is False
     capsys.readouterr()
+
+
+def test_run_best_of_n_scan_flags_work_without_context_sources(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    import sys
+
+    from scripts import run_best_of_n
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "leak.txt").write_text("ghp_" + "G" * 30 + "\n", encoding="utf-8")
+    seen: dict[str, object] = {}
+
+    class FakeResult:
+        status = "passed"
+        samples: tuple[object, ...] = ()
+        selected_sample = 1
+        restored = False
+
+        def write(self, path: Path) -> None:
+            path.write_text("{}", encoding="utf-8")
+
+    class FakeRunner:
+        def __init__(self, **kwargs) -> None:
+            seen.update(kwargs)
+
+        def run(self, prompt: str) -> FakeResult:
+            del prompt
+            return FakeResult()
+
+    monkeypatch.setattr(run_best_of_n, "BestOfNRunner", FakeRunner)
+    monkeypatch.setattr(
+        run_best_of_n, "create_provider_from_env", lambda *args, **kwargs: object()
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_best_of_n.py",
+            "inspect workspace",
+            "--workspace",
+            str(workspace),
+            "--scan-secrets",
+            "--output",
+            str(tmp_path / "result.json"),
+        ],
+    )
+    assert run_best_of_n.main() == 0
+    context_provider = seen["context_provider"]
+    assert callable(context_provider)
+    context_provider("inspect workspace")
+    out = capsys.readouterr()
+    assert "secret token github_token" in out.err
