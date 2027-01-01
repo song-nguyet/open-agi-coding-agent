@@ -7,10 +7,6 @@ on:
         description: "40-char commit SHA to build (empty = dispatched commit)"
         required: false
         default: ""
-      approval_ref:
-        description: "Ref containing docs/release/approvals/<version>.json"
-        required: false
-        default: main
       publish:
         description: "Publish after approval checks (requires release environment approval)"
         required: false
@@ -22,13 +18,23 @@ permissions:
 
 jobs:
   verify:
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_commit || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Pin candidate to reviewed main history
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$SOURCE_COMMIT" HEAD
+          git checkout --detach "$SOURCE_COMMIT"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -77,7 +83,10 @@ jobs:
             ./dist/*.tar.gz
             ./dist/SHA256SUMS
             ./dist/release-manifest.json
-          upload-signing-artifacts: true
+          verify: 'true'
+          verify-cert-identity: ${{ github.server_url }}/${{ github.repository }}/.github/workflows/release.yml@refs/heads/main
+          verify-oidc-issuer: https://token.actions.githubusercontent.com
+          release-signing-artifacts: 'false'
       - name: Upload signed distributions
         uses: actions/upload-artifact@v4
         with:
@@ -95,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.approval_ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -110,16 +119,13 @@ jobs:
           SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
         run: |
           set -euo pipefail
-          if ! git merge-base --is-ancestor "$SOURCE_COMMIT" HEAD; then
-            echo "error: approval ref is not a descendant of source_commit" >&2
-            exit 1
-          fi
-          VERSION=$(python -c "import json, pathlib; print(json.loads(pathlib.Path('dist/release-manifest.json').read_text(encoding='utf-8'))['version'])")
+          git merge-base --is-ancestor "$SOURCE_COMMIT" HEAD
           python scripts/verify_release.py \
             --dist dist \
             --expected-commit "$SOURCE_COMMIT" \
             --require-approval \
-            --approval "docs/release/approvals/${VERSION}.json"
+            --approval-dir docs/release/approvals \
+            --require-bundles
           mkdir -p publish
           cp dist/*.whl dist/*.tar.gz publish/
       - name: Publish distributions to PyPI

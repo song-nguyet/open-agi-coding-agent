@@ -10,7 +10,8 @@ Maintainers must configure these once in repository and PyPI settings:
 
 1. **Protected GitHub environment:** create an environment named `release` in
    repository settings and require reviewer approval before jobs in that
-   environment can run. Restrict deployment branches/tags as appropriate.
+   environment can run. Restrict deployments to the `main` branch; do not
+   allow tags or other branches.
 2. **PyPI trusted publisher:** on PyPI, add a trusted publisher for
    `song-nguyet/open-agi-coding-agent`, workflow filename `release.yml`,
    environment `release`. No long-lived PyPI token is stored in the repository.
@@ -43,8 +44,7 @@ or platform versions.
 ## Prepare an approval record
 
 The candidate `source_commit` cannot contain an approval file that names its
-own SHA. Create the approval in a later commit on the approval ref (normally
-`main`):
+own SHA. Merge the approval into `main` in a later commit:
 
 1. Copy `docs/release/approval-template.json` to
    `docs/release/approvals/<version>.json`.
@@ -55,8 +55,8 @@ own SHA. Create the approval in a later commit on the approval ref (normally
    `capability_review`), set `status` to `passed` and link evidence in
    `evidence`.
 5. Record `known_risks`, `rollback_plan`, and `migration_notes`.
-6. Commit the approval on `main` (or another approved ref) after the source
-   commit.
+6. Merge the approval into reviewed `main` after the source commit. The
+   approval must already be present when the publish run is dispatched.
 
 The approval JSON is policy evidence checked by automation; it is not a
 cryptographic proof of human identity. Human authorization comes from the
@@ -66,35 +66,33 @@ the record.
 
 ## Dispatch the workflow
 
-Build and sign without publishing first:
+Build and sign without publishing first. From the exact candidate checkout,
+record its full SHA and keep it for both dispatches:
 
 ```bash
+SOURCE_COMMIT=$(git rev-parse HEAD)
 gh workflow run release.yml --ref main \
-  -f source_commit=<40-character-source-sha> \
-  -f approval_ref=main \
+  -f source_commit="$SOURCE_COMMIT" \
   -f publish=false
 ```
 
-The `verify` job runs lint, strict type checks, tests, CLI smoke, the offline
-planning benchmark, the execution grading smoke suite, reproducible double-build,
-and manifest verification on the exact `source_commit`. The checkout uses full
-history so the publish job can prove that the approval ref descends from that
-source commit. The `sign` job signs the wheel, sdist, `SHA256SUMS`, and manifest
-with Sigstore using a pinned action revision, producing `.sigstore.json` bundles.
-The signing step's OIDC identity is recorded by Sigstore; publishing still
-requires the protected `release` environment approval.
+Run the workflow from `main`. It records the dispatch commit and will only
+build that commit or an ancestor specified as a full lowercase SHA. The
+`verify` job runs lint, strict type checks, tests, CLI smoke, both benchmark
+smoke suites, reproducible double-build, and manifest verification against the
+candidate. The `sign` job signs the wheel, sdist, `SHA256SUMS`, and manifest
+with Sigstore and verifies all four signatures against the `main` release
+workflow identity before uploading `dist-signed`.
 
 Inspect the `dist-signed` artifact. Verify checksums and signatures locally
 where desired:
 
 ```bash
 sha256sum -c SHA256SUMS
-sigstore verify github \
+sigstore verify identity \
   --bundle open_agi_coding_agent-0.1.0.dev0-py3-none-any.whl.sigstore.json \
-  --repository song-nguyet/open-agi-coding-agent \
-  --name Release \
-  --trigger workflow_dispatch \
-  --ref refs/heads/main \
+  --cert-identity https://github.com/song-nguyet/open-agi-coding-agent/.github/workflows/release.yml@refs/heads/main \
+  --cert-oidc-issuer https://token.actions.githubusercontent.com \
   open_agi_coding_agent-0.1.0.dev0-py3-none-any.whl
 ```
 
@@ -102,16 +100,16 @@ Then dispatch publishing for the same source commit and approval:
 
 ```bash
 gh workflow run release.yml --ref main \
-  -f source_commit=<40-character-source-sha> \
-  -f approval_ref=main \
+  -f source_commit="$SOURCE_COMMIT" \
   -f publish=true
 ```
 
-The `publish` job runs only when `publish` is true, waits for `release`
-environment approval, checks that the approval ref descends from
-`source_commit`, verifies the approval against the manifest and exact commit,
-copies only wheel/sdist into the publish directory, and uploads via
-`pypa/gh-action-pypi-publish` using trusted publishing.
+The `publish` job runs only when `publish` is true and waits for `release`
+environment approval. It reads the approval from the immutable `main` dispatch
+commit, verifies that the candidate is in its history, validates the artifact
+checksums and matching approval record, and requires all four Sigstore bundles.
+It then copies only the wheel and sdist into the publish directory and uploads
+via `pypa/gh-action-pypi-publish` using trusted publishing.
 
 ## Failure handling
 

@@ -10,7 +10,8 @@ This repository remains `0.1.0.dev0`. The following checks are automated evidenc
 - offline pytest suite;
 - CLI help/version/plan/run/draft-preview smoke checks;
 - `--help` smoke checks for repository index, trajectory mining, verified task, fix pipeline, improvement cycle, and execution eval scripts;
-- gated 50-task planning-smoke benchmark (`--fail-on-failure`) with uploaded schema-versioned report;
+- gated 50-task planning-smoke benchmark (`--fail-on-failure`) with an uploaded schema-versioned report;
+- execution grading smoke suite: reference patches, baseline checks, and hidden tests on Docker in CI;
 - draft transport contract tests;
 - security regression tests;
 - reproducible double-build with `scripts/build_release.py`, deterministic

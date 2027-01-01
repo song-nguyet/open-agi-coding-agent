@@ -471,6 +471,30 @@ def test_verify_release_cli_success_and_failures(tmp_path: Path, capsys) -> None
     assert "error:" in capsys.readouterr().err
 
 
+def test_verify_release_requires_approval_and_complete_bundle_set(tmp_path: Path) -> None:
+    from scripts.verify_release import verify_release
+
+    dist = make_dist(tmp_path)
+    manifest = verify_release(dist)
+    approvals = tmp_path / "approvals"
+    approvals.mkdir()
+    options = {"require_approval": True, "approval_dir": approvals}
+    with pytest.raises(ReleaseGateError, match="approval record must be a regular file"):
+        verify_release(dist, **options)
+    (approvals / f"{VERSION}.json").write_text(json.dumps(_approval_payload(manifest)))
+    names = [CHECKSUMS_FILENAME, *(item.name for item in manifest.artifacts)]
+    for name in names:
+        (dist / f"{name}.sigstore.json").write_text("test bundle placeholder")
+    bundle = dist / f"{MANIFEST_FILENAME}.sigstore.json"
+    with pytest.raises(ReleaseGateError, match="missing or empty Sigstore bundle"):
+        verify_release(dist, require_bundles=True, **options)
+    bundle.touch()
+    with pytest.raises(ReleaseGateError, match="missing or empty Sigstore bundle"):
+        verify_release(dist, require_bundles=True, **options)
+    bundle.write_text("test bundle placeholder")
+    assert verify_release(dist, require_bundles=True, **options) == manifest
+
+
 def _write_sdist(path: Path, mtime: int, content: bytes) -> None:
     import gzip
     import io
