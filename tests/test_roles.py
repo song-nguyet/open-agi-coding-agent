@@ -39,6 +39,33 @@ def test_role_runner_enforces_token_budget() -> None:
         runner.run("coder", "do work")
 
 
+def test_role_runner_enforces_cost_budget() -> None:
+    from agi_coding_agent.runtime import Pricing
+
+    class CostProvider:
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse(
+                "role output",
+                tokens_used=15,
+                done=True,
+                input_tokens=10,
+                output_tokens=5,
+            )
+
+    runner = ProviderRoleRunner(
+        CostProvider(),
+        max_steps=1,
+        max_tokens=100,
+        pricing=Pricing(1.0, 1.0),
+        max_cost_usd=0.00001,
+    )
+    with pytest.raises(RuntimeLimitError):
+        runner.run("coder", "do work")
+    with pytest.raises(RoleRunnerError):
+        ProviderRoleRunner(CostProvider(), max_cost_usd=0.1)
+
+
 def test_role_runner_chains_in_sequential_workflow() -> None:
     provider = CapturingProvider(["design output", "code output"])
     runner = ProviderRoleRunner(provider, max_steps=1, max_tokens=20)

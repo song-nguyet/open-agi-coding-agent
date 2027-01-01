@@ -10,6 +10,7 @@ from pathlib import Path
 from agi_coding_agent.multi_agent import SequentialWorkflow
 from agi_coding_agent.provider import create_provider_from_env
 from agi_coding_agent.roles import ProviderRoleRunner
+from agi_coding_agent.runtime import resolve_pricing
 
 
 def _payload(result) -> dict[str, object]:
@@ -38,17 +39,27 @@ def main() -> int:
     parser.add_argument("--max-steps", type=int, default=2)
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--timeout-seconds", type=float, default=60.0)
+    parser.add_argument("--price-input-per-million", type=float, default=None)
+    parser.add_argument("--price-output-per-million", type=float, default=None)
+    parser.add_argument("--max-cost-usd", type=float, default=None)
     parser.add_argument("--output", type=Path, default=Path("build/roles-result.json"))
     args = parser.parse_args()
     roles = tuple(part.strip() for part in args.roles.split(",") if part.strip())
     if not roles:
         raise SystemExit("error: at least one role is required")
     try:
+        pricing, max_cost_usd = resolve_pricing(
+            args.price_input_per_million,
+            args.price_output_per_million,
+            args.max_cost_usd,
+        )
         runner = ProviderRoleRunner(
             create_provider_from_env(args.provider, os.environ),
             max_steps=args.max_steps,
             max_tokens=args.max_tokens,
             timeout_seconds=args.timeout_seconds,
+            pricing=pricing,
+            max_cost_usd=max_cost_usd,
         )
         result = SequentialWorkflow(roles=roles).run("roles-task", args.prompt, runner)
     except ValueError as exc:

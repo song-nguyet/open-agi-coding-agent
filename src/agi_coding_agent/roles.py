@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .models import Task
 from .provider import ModelProvider
-from .runtime import BoundedRuntime, RuntimeConfig
+from .runtime import BoundedRuntime, Pricing, RuntimeConfig
 from .tracing import redact
 
 MAX_ROLE_CONTEXT_CHARS = 12_000
@@ -25,14 +25,29 @@ class ProviderRoleRunner:
         max_tokens: int = 1024,
         timeout_seconds: float = 60.0,
         max_output_chars: int = 16_000,
+        pricing: Pricing | None = None,
+        max_cost_usd: float | None = None,
     ) -> None:
         if max_steps < 1 or max_tokens < 1 or max_output_chars < 1 or timeout_seconds <= 0:
             raise RoleRunnerError("role runner limits must be positive")
+        if pricing is not None and not isinstance(pricing, Pricing):
+            raise RoleRunnerError("pricing must be a Pricing instance")
+        if max_cost_usd is not None:
+            if pricing is None:
+                raise RoleRunnerError("pricing is required when max_cost_usd is configured")
+            if (
+                isinstance(max_cost_usd, bool)
+                or not isinstance(max_cost_usd, (int, float))
+                or max_cost_usd <= 0
+            ):
+                raise RoleRunnerError("max_cost_usd must be positive")
         self.provider = provider
         self.max_steps = max_steps
         self.max_tokens = max_tokens
         self.timeout_seconds = timeout_seconds
         self.max_output_chars = max_output_chars
+        self.pricing = pricing
+        self.max_cost_usd = max_cost_usd
 
     def __call__(self, role: str, context: str) -> str:
         return self.run(role, context)
@@ -52,6 +67,8 @@ class ProviderRoleRunner:
                 max_steps=self.max_steps,
                 max_tokens=self.max_tokens,
                 timeout_seconds=self.timeout_seconds,
+                pricing=self.pricing,
+                max_cost_usd=self.max_cost_usd,
             )
         ).run(Task(prompt, "."), self.provider)
         if result.status != "completed":
