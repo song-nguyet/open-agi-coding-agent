@@ -38,7 +38,6 @@ def main() -> int:
     parser.add_argument("--max-steps", type=int, default=8)
     parser.add_argument("--allow-write", action="store_true", help="Grant workspace write tool")
     parser.add_argument("--allow-shell", action="store_true", help="Grant allowlisted shell tool")
-    parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--fail-on-failure", action="store_true")
     parser.add_argument("--sandbox-image", default="python:3.11-slim")
     parser.add_argument("--max-context-chars", type=int, default=None)
