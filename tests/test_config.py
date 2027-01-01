@@ -18,3 +18,11 @@ def test_invalid_budget_is_rejected() -> None:
 def test_redacted_settings_do_not_include_unknown_secrets() -> None:
     settings = Settings.from_env({"AGI_MODEL_PROVIDER": "local", "API_KEY": "secret"})
     assert "secret" not in str(settings.redacted())
+
+
+def test_max_tokens_setting_is_bounded() -> None:
+    settings = Settings.from_env({"AGI_MAX_TOKENS": "2048"})
+    assert settings.max_tokens == 2048
+    assert settings.redacted()["max_tokens"] == 2048
+    with pytest.raises(ConfigurationError):
+        Settings.from_env({"AGI_MAX_TOKENS": "0"})

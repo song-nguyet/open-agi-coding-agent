@@ -146,6 +146,7 @@
 - Added `WorkspaceCheckpoint.verify` and CLI `checkpoint verify` integrity checks.
 - Added `MemoryStore.summary` and CLI `memory stats`.
 - Added Bearer token and database connection-string secret detection/redaction.
+- Added bounded `AGI_MAX_TOKENS` setting wired into CLI run.
 
 ## 0.1.0-dev0
 

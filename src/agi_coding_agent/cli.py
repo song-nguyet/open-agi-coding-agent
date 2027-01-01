@@ -385,6 +385,7 @@ def main(argv: list[str] | None = None) -> int:
             sink = JsonlTraceSink(args.trace) if args.trace is not None else None
             result = Agent(
                 max_steps=settings.max_steps,
+                max_tokens=settings.max_tokens,
                 timeout_seconds=settings.timeout_seconds,
                 max_context_chars=args.max_context_chars,
                 pricing=pricing,
