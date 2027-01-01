@@ -111,6 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument("--title", default=None, help="Optional change title for the review request")
     review.add_argument("--request", default="Review the proposed change")
     review.add_argument("--max-diff-chars", type=int, default=12_000)
+    review.add_argument("--output", type=Path, default=None)
     review.add_argument("--price-input-per-million", type=float, default=None)
     review.add_argument("--price-output-per-million", type=float, default=None)
     review.add_argument("--max-cost-usd", type=float, default=None)
@@ -1034,10 +1035,16 @@ def main(argv: list[str] | None = None) -> int:
             decision = reviewer.review(
                 request, diff_text, _changed_files_from_diff(diff_text)
             )
-            if args.json:
-                print(json.dumps(decision.to_dict(), indent=2, sort_keys=True))
+            rendered = (
+                json.dumps(decision.to_dict(), indent=2, sort_keys=True)
+                if args.json
+                else f"{decision.verdict}: {decision.summary}"
+            )
+            if args.output is not None:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(rendered + "\n", encoding="utf-8")
             else:
-                print(f"{decision.verdict}: {decision.summary}")
+                print(rendered)
             return 0 if decision.approved else 1
         if args.command == "apply-patch":
             if not args.allow_write:

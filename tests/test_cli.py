@@ -1387,3 +1387,23 @@ def test_cli_files_and_search_handle_missing_workspace(tmp_path, capsys) -> None
     assert "error:" in capsys.readouterr().err
     assert main(["search", "needle", "--workspace", missing]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_review_writes_output_file(tmp_path, capsys, monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderResponse
+
+    diff_path = tmp_path / "change.diff"
+    diff_path.write_text("--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n", encoding="utf-8")
+    out = tmp_path / "review.json"
+
+    class FakeProvider:
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse("APPROVE: ok", tokens_used=1, done=True)
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr("agi_coding_agent.cli.create_provider_from_env", lambda *a, **k: FakeProvider())
+    assert main(["review", str(diff_path), "--json", "--output", str(out)]) == 0
+    assert capsys.readouterr().out == ""
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["verdict"] == "approve"
