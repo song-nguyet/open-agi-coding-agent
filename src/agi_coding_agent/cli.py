@@ -306,11 +306,13 @@ def main(argv: list[str] | None = None) -> int:
                 repository_index = RepositoryIndex.build(Path(workspace))
             skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
             symbol_index = SymbolIndex.build(Path(workspace)) if args.symbols else None
+            import_graph = ImportGraph.build(Path(workspace)) if args.imports else None
             has_context_sources = (
                 memory_store is not None
                 or repository_index is not None
                 or skill_catalog is not None
                 or symbol_index is not None
+                or import_graph is not None
             )
             if has_context_sources or args.scan_injection or args.scan_secrets:
                 packet = ContextAssembler(
@@ -318,6 +320,7 @@ def main(argv: list[str] | None = None) -> int:
                     skill_catalog=skill_catalog,
                     repository_index=repository_index,
                     symbol_index=symbol_index,
+                    import_graph=import_graph,
                     scan_for_injection=args.scan_injection,
                     scan_for_secrets=args.scan_secrets,
                 ).build(args.prompt, Path(workspace))

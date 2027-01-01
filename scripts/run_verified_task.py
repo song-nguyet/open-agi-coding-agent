@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from agi_coding_agent.context import ContextAssembler
+from agi_coding_agent.imports import ImportGraph
 from agi_coding_agent.index import RepositoryIndex
 from agi_coding_agent.memory import MemoryStore
 from agi_coding_agent.policy import Policy
@@ -51,6 +52,7 @@ def main() -> int:
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--skills-dir", type=Path, default=None)
     parser.add_argument("--symbols", action="store_true")
+    parser.add_argument("--imports", action="store_true")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
     args = parser.parse_args()
     selected = args.check or ["test"]
@@ -71,6 +73,7 @@ def main() -> int:
     except (OSError, ValueError) as exc:
         raise SystemExit("error: skill catalog directory is invalid") from exc
     symbol_index = SymbolIndex.build(args.workspace) if args.symbols else None
+    import_graph = ImportGraph.build(args.workspace) if args.imports else None
     repository_index = None
     if args.index_file is not None:
         repository_index = RepositoryIndex.load(args.index_file)
@@ -81,12 +84,14 @@ def main() -> int:
         or skill_catalog is not None
         or repository_index is not None
         or symbol_index is not None
+        or import_graph is not None
     ):
         assembler = ContextAssembler(
             memory_store=memory_store,
             skill_catalog=skill_catalog,
             repository_index=repository_index,
             symbol_index=symbol_index,
+            import_graph=import_graph,
         )
         context_provider = lambda prompt: assembler.build(prompt, args.workspace).text
     try:

@@ -1046,3 +1046,30 @@ def test_cli_context_includes_symbols(tmp_path, capsys) -> None:
     payload = json.loads(capsys.readouterr().out)
     assert payload["symbol_refs"] == ["calc.py:1:helper_add"]
     assert "Relevant symbols:" in payload["text"]
+
+
+def test_cli_run_includes_import_context(tmp_path, capsys, monkeypatch) -> None:
+    from agi_coding_agent.provider import ProviderResponse
+
+    workspace = tmp_path / "ws"
+    (workspace / "pkg").mkdir(parents=True)
+    (workspace / "pkg" / "a.py").write_text("import pkg.b\n", encoding="utf-8")
+    (workspace / "pkg" / "b.py").write_text("x = 1\n", encoding="utf-8")
+    prompts: list[str] = []
+
+    class CaptureProvider:
+        def complete(self, task, context):
+            del context
+            prompts.append(task.prompt)
+            return ProviderResponse("ok", tokens_used=1, done=True)
+
+    monkeypatch.setenv("AGI_MODEL_PROVIDER", "openai-compatible")
+    monkeypatch.setattr(
+        "agi_coding_agent.cli.create_provider_from_env",
+        lambda *a, **k: CaptureProvider(),
+    )
+    assert main(["run", "pkg.a", "--workspace", str(workspace), "--imports", "--json"]) == 0
+    capsys.readouterr()
+    assert prompts
+    assert "Relevant imports:" in prompts[0]
+    assert "pkg/a.py -> pkg/b.py" in prompts[0]
