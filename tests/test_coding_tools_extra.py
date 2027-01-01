@@ -117,3 +117,29 @@ def test_read_file_tool_supports_line_ranges(workspace: Path) -> None:
         {"path": "lines.txt", "end_line": "2"},
     ):
         assert registry.invoke(ToolCall("bad", "read_file", bad), Policy()).ok is False
+
+
+def test_delete_file_tool_in_extended_registry(workspace: Path) -> None:
+    (workspace / "gone.txt").write_text("bye\n", encoding="utf-8")
+    denied = workspace_registry(WorkspaceTools(workspace), extended=True).invoke(
+        ToolCall("d0", "delete_file", {"path": "gone.txt"}), Policy()
+    )
+    assert denied.ok is False
+    assert (workspace / "gone.txt").exists()
+    policy = Policy(allow_write=True)
+    registry = workspace_registry(WorkspaceTools(workspace, policy), extended=True)
+    deleted = registry.invoke(ToolCall("d1", "delete_file", {"path": "gone.txt"}), policy)
+    assert deleted.ok is True
+    assert not (workspace / "gone.txt").exists()
+    missing = registry.invoke(ToolCall("d2", "delete_file", {"path": "gone.txt"}), policy)
+    assert missing.ok is False
+    assert registry.invoke(ToolCall("d3", "delete_file", {"path": "."}), policy).ok is False
+
+
+def test_sandboxed_tools_delegate_delete_file(workspace: Path) -> None:
+    from agi_coding_agent.sandbox import SandboxedWorkspaceTools
+
+    (workspace / "a.txt").write_text("x", encoding="utf-8")
+    tools = SandboxedWorkspaceTools(workspace, Policy(allow_write=True), FakeSandbox())
+    tools.delete_file("a.txt")
+    assert not (workspace / "a.txt").exists()

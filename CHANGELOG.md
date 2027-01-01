@@ -116,6 +116,7 @@
 - Added `--symbols`, `--imports`, `--scan-injection`, `--scan-secrets` context flags to workflow/eval scripts.
 - Added `--output` persistence to CLI `symbols` and `imports`.
 - Added `MemoryStore.prune_expired` and CLI `memory prune`.
+- Added policy-gated `delete_file` tool to the extended workspace registry.
 
 ## 0.1.0-dev0
 

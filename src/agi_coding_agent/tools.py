@@ -53,6 +53,13 @@ class WorkspaceTools:
             raise ValueError("needle and max_hits must be positive")
         return RepositoryReader(self.workspace, self.policy).search(needle, max_hits=max_hits)
 
+    def delete_file(self, relative_path: str) -> None:
+        self.policy.require_write()
+        path = self.policy.workspace_path(self.workspace, relative_path)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("path is not a regular file")
+        path.unlink()
+
     def replace_in_file(self, relative_path: str, old_text: str, new_text: str) -> None:
         self.policy.require_write()
         if not old_text:

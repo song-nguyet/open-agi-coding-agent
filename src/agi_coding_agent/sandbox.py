@@ -74,6 +74,9 @@ class SandboxedWorkspaceTools:
     def replace_in_file(self, relative_path: str, old_text: str, new_text: str) -> None:
         self._files.replace_in_file(relative_path, old_text, new_text)
 
+    def delete_file(self, relative_path: str) -> None:
+        self._files.delete_file(relative_path)
+
     def run_shell(self, argv: list[str], timeout_seconds: float = 30.0) -> SandboxResult:
         self.policy.require_shell()
         if not argv or any(not part or "\x00" in part or "\n" in part for part in argv):
