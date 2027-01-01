@@ -104,6 +104,7 @@
 - Added `run --scan-secrets` context warnings.
 - Fixed `run --imports` to actually build and include the import graph; added `--imports` to verified-task script.
 - Added optional line-range reads to the `read_file` tool with argument validation.
+- Added keyword-ranked `MemoryStore.search` and CLI `memory search`.
 
 ## 0.1.0-dev0
 

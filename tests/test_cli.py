@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from agi_coding_agent.cli import main
 
 
@@ -1073,3 +1075,43 @@ def test_cli_run_includes_import_context(tmp_path, capsys, monkeypatch) -> None:
     assert prompts
     assert "Relevant imports:" in prompts[0]
     assert "pkg/a.py -> pkg/b.py" in prompts[0]
+
+
+def test_memory_store_search_and_cli(tmp_path, capsys) -> None:
+    from agi_coding_agent.memory import MemoryStore, new_memory
+
+    memory_file = tmp_path / "memory.jsonl"
+    store = MemoryStore(memory_file)
+    first = new_memory("Run ruff lint before tests", "repo:pyproject.toml", approved=True)
+    second = new_memory("Use pytest for python tests", "repo:tests", approved=True)
+    hidden = new_memory("Run pytest on hidden tests", "caller", approved=False)
+    store.add(first)
+    store.add(second)
+    store.add(hidden)
+    results = store.search("pytest python", limit=5)
+    assert [record.record_id for record in results] == [second.record_id]
+    assert store.search("pytest", limit=5, approved_only=False)[0].record_id == second.record_id
+    assert len(store.search("pytest", limit=5, approved_only=False)) == 2
+    with pytest.raises(ValueError):
+        store.search("")
+    with pytest.raises(ValueError):
+        store.search("x", limit=0)
+
+    assert (
+        main(
+            [
+                "memory",
+                "search",
+                "--memory-file",
+                str(memory_file),
+                "--query",
+                "ruff tests",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload[0]["record_id"] == first.record_id
+    assert main(["memory", "search", "--memory-file", str(memory_file), "--query", "pytest"]) == 0
+    assert "pytest" in capsys.readouterr().out

@@ -133,6 +133,12 @@ def build_parser() -> argparse.ArgumentParser:
     memory_list.add_argument("--approved-only", action="store_true")
     memory_list.add_argument("--query", default=None)
     memory_list.add_argument("--json", action="store_true")
+    memory_search = memory_sub.add_parser("search", help="Search approved memory records")
+    memory_search.add_argument("--memory-file", type=Path, required=True)
+    memory_search.add_argument("--query", required=True)
+    memory_search.add_argument("--limit", type=int, default=10)
+    memory_search.add_argument("--include-unapproved", action="store_true")
+    memory_search.add_argument("--json", action="store_true")
     memory_delete = memory_sub.add_parser("delete", help="Delete one memory record by id")
     memory_delete.add_argument("--memory-file", type=Path, required=True)
     memory_delete.add_argument("--record-id", required=True)
@@ -687,6 +693,33 @@ def main(argv: list[str] | None = None) -> int:
                     print("record not found")
                     return 1
                 print(f"deleted {args.record_id}")
+                return 0
+            if args.memory_command == "search":
+                found = store.search(
+                    args.query,
+                    limit=args.limit,
+                    approved_only=not args.include_unapproved,
+                )
+                if args.json:
+                    print(
+                        json.dumps(
+                            [
+                                {
+                                    "record_id": record.record_id,
+                                    "content": record.content,
+                                    "source": record.source,
+                                    "confidence": record.confidence,
+                                    "approved": record.approved,
+                                }
+                                for record in found
+                            ],
+                            indent=2,
+                            sort_keys=True,
+                        )
+                    )
+                else:
+                    for record in found:
+                        print(f"{record.record_id} {record.source}: {record.content}")
                 return 0
             records = store.approved() if args.approved_only else store.records()
             if args.query:

@@ -73,6 +73,35 @@ class MemoryStore:
         with self._lock:
             return self._read_all()
 
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int = 10,
+        approved_only: bool = True,
+        now: datetime | None = None,
+    ) -> tuple[MemoryRecord, ...]:
+        if not query.strip():
+            raise ValueError("query must be non-empty")
+        if limit < 1 or limit > 100:
+            raise ValueError("limit must be between 1 and 100")
+        tokens = {
+            token.lower()
+            for token in query.replace("-", " ").split()
+            if len(token) >= 2
+        }
+        if not tokens:
+            return ()
+        source = self.approved(now) if approved_only else self._read_all()
+        scored: list[tuple[int, int, str, MemoryRecord]] = []
+        for record in source:
+            haystack = f"{record.content} {record.source}".lower()
+            score = sum(1 for token in tokens if token in haystack)
+            if score > 0:
+                scored.append((score, 0 if record.approved else 1, record.record_id, record))
+        scored.sort(key=lambda item: (-item[0], item[1], item[2]))
+        return tuple(item[3] for item in scored[:limit])
+
     def approved(self, now: datetime | None = None) -> tuple[MemoryRecord, ...]:
         current = now or datetime.now(UTC)
         return tuple(
