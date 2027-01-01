@@ -159,3 +159,37 @@ def test_run_roles_script_writes_trace(tmp_path: Path, monkeypatch, capsys) -> N
     event_types = [line["event_type"] for line in lines]
     assert event_types.count("provider.completed") == 2
     assert event_types.count("task.completed") == 2
+
+
+def test_run_roles_script_can_compare_single_vs_multi(tmp_path: Path, monkeypatch, capsys) -> None:
+    from scripts import run_roles
+
+    provider = EchoProvider()
+    monkeypatch.setattr(run_roles, "create_provider_from_env", lambda *a, **k: provider)
+    output = tmp_path / "roles.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_roles.py",
+            "Fix bug",
+            "--roles",
+            "architect,coder",
+            "--single-role",
+            "coder",
+            "--compare-single",
+            "--acceptance",
+            "output",
+            "--output",
+            str(output),
+        ],
+    )
+    assert run_roles.main() == 0
+    capsys.readouterr()
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    comparison = payload["comparison"]
+    assert comparison["single_completed"] is True
+    assert comparison["multi_completed"] is True
+    assert comparison["acceptance_checks_are_literal"] is True
+    assert comparison["multi_role_count"] == 2.0
+    assert len(provider.prompts) == 3
