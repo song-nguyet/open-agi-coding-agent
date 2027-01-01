@@ -100,6 +100,27 @@ def test_memory_rejects_oversized_or_duplicate_records(tmp_path: Path) -> None:
         store.add(short)
 
 
+def test_memory_store_enforces_read_limits(tmp_path: Path) -> None:
+    path = tmp_path / "memory.jsonl"
+    writer = MemoryStore(path)
+    writer.add(new_memory("first", "caller", approved=True))
+    writer.add(new_memory("second", "caller", approved=True))
+    with pytest.raises(ValueError):
+        MemoryStore(path, max_records=1).records()
+    with pytest.raises(ValueError):
+        MemoryStore(path, max_file_bytes=10).records()
+    with pytest.raises(ValueError):
+        MemoryStore(path, max_file_bytes=0)
+    store = MemoryStore(tmp_path / "mem.jsonl", max_record_chars=8)
+    record = new_memory("too long string", "caller", approved=True)
+    with pytest.raises(ValueError):
+        store.add(record)
+    short = new_memory("ok", "caller", approved=True)
+    store.add(short)
+    with pytest.raises(ValueError):
+        store.add(short)
+
+
 def test_skill_manifest_is_declarative() -> None:
     manifest = SkillManifest.from_dict({
         "skill_id": "python-tests", "version": "1.0.0", "summary": "Run tests",

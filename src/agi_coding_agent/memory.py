@@ -33,8 +33,9 @@ class MemoryStore:
         max_record_chars: int = 4000,
         max_records: int = 1000,
         workspace: Path | None = None,
+        max_file_bytes: int = 5_000_000,
     ) -> None:
-        if max_record_chars < 1 or max_records < 1:
+        if max_record_chars < 1 or max_records < 1 or max_file_bytes < 1:
             raise ValueError("memory limits must be positive")
         self.workspace = workspace.expanduser().resolve(strict=True) if workspace is not None else None
         if self.workspace is not None and not self.workspace.is_dir():
@@ -51,6 +52,7 @@ class MemoryStore:
         self.path = resolved
         self.max_record_chars = max_record_chars
         self.max_records = max_records
+        self.max_file_bytes = max_file_bytes
         self._lock = RLock()
 
     def add(self, record: MemoryRecord) -> None:
@@ -130,6 +132,11 @@ class MemoryStore:
         records: list[MemoryRecord] = []
         if not self.path.is_file() or self.path.is_symlink():
             raise ValueError("memory path must be a regular file")
+        try:
+            if self.path.stat().st_size > self.max_file_bytes:
+                raise ValueError("memory file exceeds size limit")
+        except OSError as exc:
+            raise ValueError("memory file could not be read") from exc
         with self.path.open(encoding="utf-8") as handle:
             for line_number, line in enumerate(handle, 1):
                 if not line.strip():
@@ -155,6 +162,8 @@ class MemoryStore:
                         f"memory record at line {line_number} is invalid: {exc}"
                     ) from exc
                 records.append(record)
+                if len(records) > self.max_records:
+                    raise ValueError("memory record limit exceeded")
         return tuple(records)
 
 

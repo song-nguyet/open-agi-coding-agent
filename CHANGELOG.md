@@ -72,6 +72,7 @@
 - Added CLI `review` pricing and max-cost flags.
 - Fixed CLI `run --scan-injection` to scan workspace files even when no memory/skills/index context sources are configured.
 - Extended `SecretScanner` to detect generic unredacted key-value secrets (`api_key=...`, `password: ...`) while ignoring already-redacted placeholders.
+- Enforced memory-file byte-size and record-count limits on reads to prevent oversized/corrupt stores from bypassing configured bounds.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.
