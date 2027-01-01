@@ -215,6 +215,8 @@ class VerifiedCodingRunner:
                     f"Fix the following issues and try again:\n{feedback}"
                 )
             metrics = SolverMetrics()
+            checks: tuple[VerificationCheck, ...] = ()
+            passed = False
             try:
                 outcome = solver(
                     ExecutionTask(f"verified-{attempt}", text, self.workspace, ()),
@@ -226,13 +228,16 @@ class VerifiedCodingRunner:
                     metrics = outcome
                 agent_status = "completed"
                 error: str | None = None
-                checks = self._run_checks()
-                passed = all(check.passed for check in checks)
             except Exception as exc:  # noqa: BLE001 - record stable per-attempt failure code
                 agent_status = "failed"
                 error = type(exc).__name__
-                checks = ()
-                passed = False
+            else:
+                try:
+                    checks = self._run_checks()
+                except Exception as exc:  # noqa: BLE001 - verification errors fail closed
+                    error = type(exc).__name__
+                else:
+                    passed = all(check.passed for check in checks)
             attempts.append(
                 AttemptRecord(
                     attempt,
@@ -263,6 +268,8 @@ class VerifiedCodingRunner:
                     f"{check.output}"
                     for check in failures
                 )[:MAX_FEEDBACK_CHARS]
+            elif agent_status == "completed":
+                feedback = f"Verifier did not complete: {error or 'unknown error'}"
             else:
                 feedback = f"Agent did not complete: {error or 'unknown error'}"
             if attempt < self.max_attempts:

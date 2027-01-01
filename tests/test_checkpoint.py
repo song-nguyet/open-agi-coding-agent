@@ -103,23 +103,36 @@ def test_checkpoint_patch_is_bounded_and_includes_added_removed(tmp_path: Path) 
         cp.patch(manifest.checkpoint_id, max_chars=0)
 
 
-def test_checkpoint_restore_validates_before_mutating_workspace(tmp_path: Path) -> None:
+@pytest.mark.parametrize("damage", ["corrupted", "missing"])
+def test_checkpoint_restore_validates_before_mutating_workspace(
+    tmp_path: Path, damage: str
+) -> None:
     workspace = tmp_path / "ws"
     workspace.mkdir()
-    original = workspace / "original.txt"
+    original = workspace / "a.txt"
     original.write_text("original\n", encoding="utf-8")
+    last = workspace / "z.txt"
+    last.write_text("original\n", encoding="utf-8")
     cp = WorkspaceCheckpoint(workspace, tmp_path / "cp")
     manifest = cp.create()
     original.write_text("changed\n", encoding="utf-8")
     added = workspace / "added.txt"
     added.write_text("keep me\n", encoding="utf-8")
-    saved = manifest.manifest_path.parent / "files" / "original.txt"
-    saved.write_text("corrupted\n", encoding="utf-8")
+    cache = workspace / ".pytest_cache"
+    cache.mkdir()
+    cached = cache / "state"
+    cached.write_text("also keep me\n", encoding="utf-8")
+    saved = manifest.manifest_path.parent / "files" / last.name
+    if damage == "missing":
+        saved.unlink()
+    else:
+        saved.write_text("corrupt!\n", encoding="utf-8")
 
-    with pytest.raises(CheckpointError, match="corrupted"):
+    with pytest.raises(CheckpointError, match=damage):
         cp.restore(manifest.checkpoint_id)
     assert original.read_text(encoding="utf-8") == "changed\n"
     assert added.read_text(encoding="utf-8") == "keep me\n"
+    assert cached.read_text(encoding="utf-8") == "also keep me\n"
 
 
 def test_checkpoint_patch_redacts_secret_values(tmp_path: Path) -> None:

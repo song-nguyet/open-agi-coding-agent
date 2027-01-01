@@ -7,7 +7,7 @@ import pytest
 from agi_coding_agent.policy import Policy, PolicyViolation
 from agi_coding_agent.provider import ProviderResponse
 from agi_coding_agent.registry import ToolCall
-from agi_coding_agent.sandbox import SandboxResult
+from agi_coding_agent.sandbox import SandboxError, SandboxResult
 from agi_coding_agent.verified_runner import (
     VerifiedCodingRunner,
     VerifiedRunError,
@@ -133,6 +133,43 @@ def test_verified_runner_restores_workspace_after_exhausted_attempts(tmp_path: P
     assert result.restored is True
     assert len(result.attempts) == 2
     assert (workspace / "calc.py").read_text(encoding="utf-8") == "def add(a, b):\n    return 0\n"
+
+
+@pytest.mark.parametrize("restore_on_failure", [True, False])
+def test_verifier_exception_preserves_error_and_honors_rollback(
+    tmp_path: Path, restore_on_failure: bool
+) -> None:
+    class UnavailableSandbox(LocalSandbox):
+        def run(self, argv: list[str]) -> SandboxResult:
+            assert "return a * b" in (self.workspace / "calc.py").read_text(encoding="utf-8")
+            raise SandboxError("sandbox unavailable")
+
+    workspace = _workspace(tmp_path)
+    provider = AlwaysWrongProvider()
+    runner = VerifiedCodingRunner(
+        workspace=workspace,
+        provider=provider,
+        policy=_policy(),
+        sandbox_factory=UnavailableSandbox,
+        checkpoints_dir=tmp_path / "checkpoints",
+        verify_commands=_verify(tmp_path),
+        max_attempts=2,
+        restore_on_failure=restore_on_failure,
+    )
+    result = runner.run("Fix calc.add")
+
+    assert result.status == "failed"
+    assert result.restored is restore_on_failure
+    assert len(result.attempts) == 2
+    for attempt in result.attempts:
+        assert attempt.agent_status == "completed"
+        assert not attempt.verification_passed
+        assert attempt.error == "SandboxError"
+    assert "Verifier did not complete: SandboxError" in provider.prompts[-1]
+    expected = "0" if restore_on_failure else "a * b"
+    assert (workspace / "calc.py").read_text(encoding="utf-8") == (
+        f"def add(a, b):\n    return {expected}\n"
+    )
 
 
 def test_verified_runner_requires_write_shell_and_valid_attempts(tmp_path: Path) -> None:

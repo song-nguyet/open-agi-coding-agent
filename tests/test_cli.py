@@ -813,16 +813,19 @@ def test_cli_checkpoint_list_skips_invalid_snapshots(tmp_path, capsys) -> None:
     workspace.mkdir()
     (workspace / "a.txt").write_text("one\n", encoding="utf-8")
     store = tmp_path / "cp"
-    assert main(["checkpoint", "create", "--workspace", str(workspace), "--store", str(store)]) == 0
-    capsys.readouterr()
-    broken = store / "broken"
+    assert main(["checkpoint", "create", "--workspace", str(workspace), "--store", str(store), "--json"]) == 0
+    saved = json.loads(capsys.readouterr().out)
+    broken = store / "bad"
     broken.mkdir()
     (broken / "manifest.json").write_text("{not json", encoding="utf-8")
+    invalid_encoding = store / "dead"
+    invalid_encoding.mkdir()
+    (invalid_encoding / "manifest.json").write_bytes(b"\xff")
     assert main(["checkpoint", "list", "--workspace", str(workspace), "--store", str(store), "--json"]) == 0
     output = capsys.readouterr()
-    payload = json.loads(output.out)
-    assert len(payload) == 1
-    assert "skipping invalid checkpoint broken" in output.err
+    assert json.loads(output.out) == [saved]
+    assert "skipping invalid checkpoint bad:" in output.err
+    assert "skipping invalid checkpoint dead:" in output.err
 
 
 def test_cli_checkpoint_list_reports_saved_snapshots(tmp_path, capsys) -> None:
