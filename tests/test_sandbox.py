@@ -60,3 +60,8 @@ def test_sandbox_config_validates_memory_and_cpus() -> None:
         SandboxConfig(cpus="0")
     with pytest.raises(ValueError):
         SandboxConfig(cpus="nan")
+
+
+def test_sandbox_config_rejects_non_finite_timeout() -> None:
+    with pytest.raises(ValueError):
+        SandboxConfig(timeout_seconds=float("nan"))

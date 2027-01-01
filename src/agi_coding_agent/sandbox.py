@@ -34,8 +34,13 @@ class SandboxConfig:
     def __post_init__(self) -> None:
         if not self.image.strip():
             raise ValueError("image must be non-empty")
-        if self.timeout_seconds <= 0 or self.max_output_bytes < 1 or self.pids_limit < 1:
-            raise ValueError("sandbox limits must be positive")
+        if (
+            not math.isfinite(self.timeout_seconds)
+            or self.timeout_seconds <= 0
+            or self.max_output_bytes < 1
+            or self.pids_limit < 1
+        ):
+            raise ValueError("sandbox limits must be positive and finite")
         if not re.fullmatch(r"[1-9][0-9]*[bkmg]?", self.memory, flags=re.IGNORECASE):
             raise ValueError("memory must look like a positive docker size such as 512m or 1g")
         try:
