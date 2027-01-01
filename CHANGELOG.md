@@ -76,6 +76,7 @@
 - Extended `--deny-path` filtering into context assembly, repository index, symbol index, and import graph builders.
 - Added pricing and max-cost budget enforcement to `ProviderRoleRunner` and `scripts/run_roles.py`.
 - Added `--deny-path` filtering to repository overview analysis and CLI, excluding denied files from counts, symbols, imports, and secret/injection scans.
+- Added `--deny-path` filtering to `symbols` (including `find_references`) and `imports` CLI commands.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.

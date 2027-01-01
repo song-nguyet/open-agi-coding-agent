@@ -129,6 +129,7 @@ def find_references(
     max_results: int = 100,
     max_files: int = 1000,
     max_file_bytes: int = 500_000,
+    denied_paths: tuple[str, ...] = (),
 ) -> tuple[Reference, ...]:
     if not name.strip():
         raise SymbolIndexError("reference name must be non-empty")
@@ -144,7 +145,10 @@ def find_references(
     files_seen = 0
     for path in sorted(root.rglob("*.py")):
         relative_parts = path.relative_to(root).parts
+        relative_path = Path(*relative_parts).as_posix()
         if any(part in _IGNORED_DIRS for part in relative_parts):
+            continue
+        if any(fnmatch.fnmatch(relative_path, pattern) for pattern in denied_paths):
             continue
         if path.is_symlink() or not path.is_file():
             continue

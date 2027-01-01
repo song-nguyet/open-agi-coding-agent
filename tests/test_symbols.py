@@ -135,6 +135,45 @@ def test_find_symbol_tool_in_extended_registry(tmp_path: Path) -> None:
     assert registry.invoke(ToolCall("s3", "find_symbol", {"query": "x", "kinds": "bad"}), Policy()).ok is False
 
 
+def test_symbols_cli_respects_denied_paths(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+
+    ws = _workspace(tmp_path)
+    (ws / "secret.py").write_text("def hidden():\n    pass\n", encoding="utf-8")
+    assert (
+        main(
+            [
+                "symbols",
+                str(ws),
+                "--query",
+                "hidden",
+                "--deny-path",
+                "secret*",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == []
+    assert (
+        main(
+            [
+                "symbols",
+                str(ws),
+                "--references",
+                "helper",
+                "--deny-path",
+                "pkg/*",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == []
+
+
 def test_cli_symbols_query(tmp_path, capsys) -> None:
     from agi_coding_agent.cli import main
 

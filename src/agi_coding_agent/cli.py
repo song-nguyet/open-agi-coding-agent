@@ -174,6 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
     imports = subparsers.add_parser("imports", help="Build and inspect the Python import graph")
     imports.add_argument("directory", type=Path)
     imports.add_argument("--cycles", action="store_true")
+    imports.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     imports.add_argument("--output", type=Path, default=None)
     imports.add_argument("--json", action="store_true")
     scan_secrets = subparsers.add_parser("scan-secrets", help="Scan a text file for secret tokens")
@@ -190,6 +191,7 @@ def build_parser() -> argparse.ArgumentParser:
     symbols.add_argument("--references", default=None)
     symbols.add_argument("--kind", action="append", choices=["class", "function", "method"], default=[])
     symbols.add_argument("--path-prefix", default=None)
+    symbols.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     symbols.add_argument("--max-results", type=int, default=50)
     symbols.add_argument("--output", type=Path, default=None)
     symbols.add_argument("--json", action="store_true")
@@ -475,7 +477,10 @@ def main(argv: list[str] | None = None) -> int:
                 )
             return 0
         if args.command == "imports":
-            graph = ImportGraph.build(args.directory)
+            denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+            if denied_patterns:
+                Policy(denied_paths=denied_patterns)
+            graph = ImportGraph.build(args.directory, denied_paths=denied_patterns)
             if args.output is not None:
                 graph.save(args.output)
             if args.cycles:
@@ -532,12 +537,20 @@ def main(argv: list[str] | None = None) -> int:
                     )
             return 1 if findings else 0
         if args.command == "symbols":
-            index = SymbolIndex.build(args.directory)
+            denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+            if denied_patterns:
+                Policy(denied_paths=denied_patterns)
+            index = SymbolIndex.build(
+                args.directory, denied_paths=denied_patterns
+            )
             if args.output is not None:
                 index.save(args.output)
             if args.references is not None:
                 refs = find_references(
-                    args.directory, args.references, max_results=args.max_results
+                    args.directory,
+                    args.references,
+                    max_results=args.max_results,
+                    denied_paths=denied_patterns,
                 )
                 if args.json:
                     print(
