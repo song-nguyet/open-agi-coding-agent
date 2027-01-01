@@ -164,6 +164,7 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
                     {
                         "query": {"type": "string"},
                         "max_hits": {"type": "integer", "minimum": 1, "maximum": 100},
+                        "path_prefix": {"type": "string"},
                     },
                     ["query"],
                 ),
@@ -357,10 +358,13 @@ def _search_repo(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     max_hits = args.get("max_hits", 100)
     if not isinstance(max_hits, int) or isinstance(max_hits, bool) or max_hits < 1 or max_hits > 100:
         raise ToolArgumentError("max_hits must be an integer between 1 and 100")
-    hits = tools.search_files(query, max_hits=max_hits)
+    path_prefix = args.get("path_prefix")
+    if path_prefix is not None and not isinstance(path_prefix, str):
+        raise ToolArgumentError("path_prefix must be a string")
+    hits = tools.search_files(query, max_hits=max_hits, path_prefix=path_prefix)
     if not hits:
         return "no matches"
-    return "\n".join(f"{hit.path}:{hit.line}: {hit.text}" for hit in hits)
+    return "\n".join(f"{hit.path}:{hit.line}: {hit.text}" for hit in hits)[:MAX_SEARCH_OUTPUT_CHARS]
 
 
 def _list_files(reader: RepositoryReader, args: dict[str, Any]) -> str:

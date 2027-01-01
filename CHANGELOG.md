@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added optional `path_prefix` filtering and bounded output to the extended `search_repo` tool, matching `search_files`.
 - Added deterministic planning-smoke benchmark metrics with versioned JSON reports.
 - Added a canonical 50-task synthetic benchmark suite and generator.
 - Added draft GitHub transport contract tests and branch-reference validation.

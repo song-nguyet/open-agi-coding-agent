@@ -58,6 +58,34 @@ def test_repo_tools_search_list_and_patch(workspace: Path) -> None:
     assert stale.ok is False
 
 
+def test_repo_tool_search_repo_supports_path_prefix(workspace: Path) -> None:
+    (workspace / "src").mkdir()
+    (workspace / "other").mkdir()
+    (workspace / "src" / "a.py").write_text("needle = 1\n", encoding="utf-8")
+    (workspace / "other" / "b.py").write_text("needle = 2\n", encoding="utf-8")
+    policy = Policy()
+    registry = workspace_registry(WorkspaceTools(workspace, policy), extended=True)
+
+    result = registry.invoke(
+        ToolCall("1", "search_repo", {"query": "needle", "path_prefix": "src/"}),
+        policy,
+    )
+    assert result.ok is True
+    assert "src/a.py:1" in result.output
+    assert "other/b.py" not in result.output
+
+    invalid = registry.invoke(
+        ToolCall("2", "search_repo", {"query": "needle", "path_prefix": 1}),
+        policy,
+    )
+    assert invalid.ok is False
+
+    specs = {spec.name: spec for spec in registry.specs()}
+    properties = specs["search_repo"].parameters["properties"]
+    assert isinstance(properties, dict)
+    assert properties["path_prefix"]["type"] == "string"
+
+
 def test_repo_tool_arguments_are_validated(workspace: Path) -> None:
     registry = workspace_registry(WorkspaceTools(workspace), extended=True)
     assert registry.invoke(ToolCall("1", "search_repo", {}), Policy()).ok is False
