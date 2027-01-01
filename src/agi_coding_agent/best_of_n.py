@@ -107,6 +107,7 @@ class BestOfNRunner:
                 max_cost_usd=max_cost_usd,
                 max_total_cost_usd=max_total_cost_usd,
                 max_context_chars=max_context_chars,
+                extended_tools=extended_tools,
             )
         except VerifiedRunError as exc:
             raise BestOfNError(str(exc)) from exc

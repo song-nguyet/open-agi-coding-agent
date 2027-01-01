@@ -132,6 +132,34 @@ def test_best_of_n_validation_and_policy_gate(tmp_path: Path) -> None:
         _runner(tmp_path, ws, SampleProvider(None)).run("   ")
 
 
+def test_best_of_n_passes_extended_tools_flag(tmp_path: Path) -> None:
+    ws = _setup(tmp_path)
+
+    class ToolProvider:
+        def __init__(self) -> None:
+            self.tools: tuple[object, ...] = ()
+
+        def complete(self, task, context):
+            del task, context
+            return ProviderResponse("done", tokens_used=1, done=True)
+
+    provider = ToolProvider()
+    runner = BestOfNRunner(
+        workspace=ws,
+        provider=provider,
+        policy=_policy(),
+        checkpoints_dir=tmp_path / "cp",
+        verify_commands=[VerifyCommand("noop", ("python", "-c", "pass"))],
+        samples=1,
+        sandbox_factory=LocalSandbox,
+        extended_tools=False,
+    )
+    assert runner.run("Do work").status == "passed"
+    names = {spec.name for spec in provider.tools}  # type: ignore[attr-defined]
+    assert "write_file" in names
+    assert "apply_patch" not in names
+
+
 def test_best_of_n_export_is_deterministic(tmp_path: Path) -> None:
     ws = _setup(tmp_path)
     result = _runner(tmp_path, ws, SampleProvider(fix_on_sample=1)).run("Fix calc")
