@@ -1415,3 +1415,11 @@ def test_cli_run_writes_output_file(capsys, workspace) -> None:
     assert capsys.readouterr().out == ""
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert payload["status"] == "completed"
+
+
+def test_cli_plan_writes_output_file(tmp_path, capsys) -> None:
+    out = tmp_path / "plan.json"
+    assert main(["plan", "Fix bug", "--json", "--output", str(out)]) == 0
+    assert capsys.readouterr().out == ""
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["status"] == "planned"
