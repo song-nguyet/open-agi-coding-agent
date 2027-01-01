@@ -143,3 +143,21 @@ def test_sandboxed_tools_delegate_delete_file(workspace: Path) -> None:
     tools = SandboxedWorkspaceTools(workspace, Policy(allow_write=True), FakeSandbox())
     tools.delete_file("a.txt")
     assert not (workspace / "a.txt").exists()
+
+
+def test_list_files_tool_supports_glob_pattern(workspace: Path) -> None:
+    (workspace / "a.py").write_text("a", encoding="utf-8")
+    (workspace / "b.txt").write_text("b", encoding="utf-8")
+    (workspace / "pkg").mkdir()
+    (workspace / "pkg" / "c.py").write_text("c", encoding="utf-8")
+    registry = workspace_registry(WorkspaceTools(workspace), extended=True)
+    py_files = registry.invoke(
+        ToolCall("l1", "list_files", {"pattern": "*.py"}), Policy()
+    )
+    assert py_files.ok is True
+    lines = set(py_files.output.splitlines())
+    assert "a.py" in lines and "pkg/c.py" in lines
+    assert "b.txt" not in lines
+    assert registry.invoke(
+        ToolCall("l2", "list_files", {"pattern": 1}), Policy()
+    ).ok is False

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import os
 import tempfile
@@ -42,9 +43,13 @@ class RepositoryReader:
         content = path.read_text(encoding="utf-8")
         return FileContent(relative_path, content, hashlib.sha256(content.encode()).hexdigest())
 
-    def list_files(self, limit: int = 200) -> tuple[str, ...]:
+    def list_files(
+        self, limit: int = 200, *, pattern: str | None = None
+    ) -> tuple[str, ...]:
         if limit < 1 or limit > 500:
             raise ValueError("limit must be between 1 and 500")
+        if pattern is not None and (not isinstance(pattern, str) or "\x00" in pattern):
+            raise ValueError("pattern must be a valid glob string")
         files: list[str] = []
         for path in sorted(self.workspace.rglob("*")):
             if len(files) >= limit:
@@ -54,7 +59,10 @@ class RepositoryReader:
             relative = path.relative_to(self.workspace)
             if ".git" in relative.parts:
                 continue
-            files.append(str(relative))
+            relative_text = str(relative)
+            if pattern is not None and not fnmatch.fnmatch(relative_text, pattern):
+                continue
+            files.append(relative_text)
         return tuple(files)
 
     def search(self, needle: str, max_hits: int = 100, max_bytes: int = 1_000_000) -> tuple[SearchHit, ...]:

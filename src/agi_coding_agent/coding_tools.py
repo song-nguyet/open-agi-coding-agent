@@ -171,8 +171,14 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
             ToolSpec(
                 "list_files",
                 "read",
-                "List workspace files (excluding .git).",
-                _object_schema({"limit": {"type": "integer", "minimum": 1, "maximum": 500}}, []),
+                "List workspace files (excluding .git), optionally filtered by glob.",
+                _object_schema(
+                    {
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 500},
+                        "pattern": {"type": "string"},
+                    },
+                    [],
+                ),
             ),
             lambda args: _list_files(reader, args),
         )
@@ -355,7 +361,10 @@ def _list_files(reader: RepositoryReader, args: dict[str, Any]) -> str:
     limit = args.get("limit", 200)
     if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1 or limit > 500:
         raise ToolArgumentError("limit must be an integer between 1 and 500")
-    return "\n".join(reader.list_files(limit=limit))
+    pattern = args.get("pattern")
+    if pattern is not None and not isinstance(pattern, str):
+        raise ToolArgumentError("pattern must be a string")
+    return "\n".join(reader.list_files(limit=limit, pattern=pattern))
 
 
 def _patch(patch: PatchTool, args: dict[str, Any]) -> str:
