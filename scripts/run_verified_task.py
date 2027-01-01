@@ -56,7 +56,11 @@ def main() -> int:
     parser.add_argument("--symbols", action="store_true")
     parser.add_argument("--imports", action="store_true")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
+    parser.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     args = parser.parse_args()
+    denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+    if denied_patterns:
+        Policy(denied_paths=denied_patterns)
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
     policy = Policy(allow_write=True, allow_shell=True)
@@ -74,13 +78,23 @@ def main() -> int:
         skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
     except (OSError, ValueError) as exc:
         raise SystemExit("error: skill catalog directory is invalid") from exc
-    symbol_index = SymbolIndex.build(args.workspace) if args.symbols else None
-    import_graph = ImportGraph.build(args.workspace) if args.imports else None
+    symbol_index = (
+        SymbolIndex.build(args.workspace, denied_paths=denied_patterns)
+        if args.symbols
+        else None
+    )
+    import_graph = (
+        ImportGraph.build(args.workspace, denied_paths=denied_patterns)
+        if args.imports
+        else None
+    )
     repository_index = None
     if args.index_file is not None:
         repository_index = RepositoryIndex.load(args.index_file)
     elif args.build_index:
-        repository_index = RepositoryIndex.build(args.workspace)
+        repository_index = RepositoryIndex.build(
+            args.workspace, denied_paths=denied_patterns
+        )
     if (
         memory_store is not None
         or skill_catalog is not None
@@ -94,6 +108,7 @@ def main() -> int:
             repository_index=repository_index,
             symbol_index=symbol_index,
             import_graph=import_graph,
+            denied_paths=denied_patterns,
         )
         def context_provider(prompt: str) -> str:
             packet = assembler.build(prompt, args.workspace)

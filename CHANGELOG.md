@@ -82,6 +82,7 @@
 - Fixed `RepositoryReader` search/list tools to honor `Policy.denied_paths` and skip `.git` during search.
 - Fixed extended `find_symbol`/`find_references` tools to pass policy denied paths into symbol/reference scans.
 - Added `--deny-path` and printed context injection/secret warnings in `scripts/run_execution_eval.py`.
+- Added `--deny-path` context filtering to verified-task, fix-pipeline, best-of-N, and improvement-cycle scripts.
 - Added strict atomic unified-diff parser/applier (`apply_patch` tool, dry-run, workspace-safe paths) with checkpoint roundtrip tests.
 - Added provider fallback chains, deterministic context-length routing, and comma-separated provider:model factory chains.
 - Added reference solution patches and `scripts/run_execution_smoke.py` end-to-end Docker grading smoke in CI.

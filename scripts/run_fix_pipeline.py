@@ -47,6 +47,7 @@ def main() -> int:
     parser.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory for context")
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--build-index", action="store_true", help="Build a repository index for context retrieval")
+    parser.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     parser.add_argument("--symbols", action="store_true")
     parser.add_argument("--imports", action="store_true")
     parser.add_argument("--scan-injection", action="store_true")
@@ -61,6 +62,9 @@ def main() -> int:
     parser.add_argument("--price-input-per-million", type=float, default=None)
     parser.add_argument("--price-output-per-million", type=float, default=None)
     args = parser.parse_args()
+    denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+    if denied_patterns:
+        Policy(denied_paths=denied_patterns)
     selected = args.check or ["test"]
     commands = [VerifyCommand(name, CHECKS[name]) for name in selected]
     policy = Policy(allow_write=True, allow_shell=True)
@@ -71,9 +75,19 @@ def main() -> int:
     if args.index_file is not None:
         repository_index = RepositoryIndex.load(args.index_file)
     elif args.build_index:
-        repository_index = RepositoryIndex.build(args.workspace)
-    symbol_index = SymbolIndex.build(args.workspace) if args.symbols else None
-    import_graph = ImportGraph.build(args.workspace) if args.imports else None
+        repository_index = RepositoryIndex.build(
+            args.workspace, denied_paths=denied_patterns
+        )
+    symbol_index = (
+        SymbolIndex.build(args.workspace, denied_paths=denied_patterns)
+        if args.symbols
+        else None
+    )
+    import_graph = (
+        ImportGraph.build(args.workspace, denied_paths=denied_patterns)
+        if args.imports
+        else None
+    )
     if (
         memory_store is not None
         or skill_catalog is not None
@@ -87,6 +101,7 @@ def main() -> int:
             repository_index=repository_index,
             symbol_index=symbol_index,
             import_graph=import_graph,
+            denied_paths=denied_patterns,
             scan_for_injection=args.scan_injection,
             scan_for_secrets=args.scan_secrets,
         )

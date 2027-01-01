@@ -11,6 +11,7 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
     workspace = tmp_path / "ws"
     workspace.mkdir()
     (workspace / "app.py").write_text("alpha = 1\n", encoding="utf-8")
+    (workspace / "secret.py").write_text("alpha = 2\n", encoding="utf-8")
     memory_file = tmp_path / "memory.jsonl"
     store = MemoryStore(memory_file)
     store.add(new_memory("Run ruff before pytest", "repo:README", approved=True))
@@ -67,6 +68,8 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
             "--skills-dir",
             str(skills_dir),
             "--build-index",
+            "--deny-path",
+            "secret*",
             "--output",
             str(output),
         ],
@@ -80,5 +83,6 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
     assert "Skills:" in text
     assert "Workspace files" in text
     assert "app.py" in text
+    assert "secret.py" not in text
     assert output.read_text(encoding="utf-8") == "{}"
     capsys.readouterr()
