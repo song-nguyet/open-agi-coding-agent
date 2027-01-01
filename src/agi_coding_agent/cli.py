@@ -290,12 +290,13 @@ def main(argv: list[str] | None = None) -> int:
                 repository_index = RepositoryIndex.build(Path(workspace))
             skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
             symbol_index = SymbolIndex.build(Path(workspace)) if args.symbols else None
-            if (
+            has_context_sources = (
                 memory_store is not None
                 or repository_index is not None
                 or skill_catalog is not None
                 or symbol_index is not None
-            ):
+            )
+            if has_context_sources or args.scan_injection:
                 packet = ContextAssembler(
                     memory_store=memory_store,
                     skill_catalog=skill_catalog,
@@ -311,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
                         f"{finding.excerpt}",
                         file=sys.stderr,
                     )
-                if packet.text:
+                if has_context_sources and packet.text:
                     prompt = f"{args.prompt}\n\n{packet.text}"
             pricing = None
             if args.price_input_per_million is not None or args.price_output_per_million is not None:
