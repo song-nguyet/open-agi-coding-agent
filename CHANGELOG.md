@@ -148,6 +148,7 @@
 - Added `MemoryStore.summary` and CLI `memory stats`.
 - Added Bearer token and database connection-string secret detection/redaction.
 - Added bounded `AGI_MAX_TOKENS` setting wired into CLI run.
+- Added env defaults for context/cost/pricing settings with CLI override.
 
 ## 0.1.0-dev0
 
