@@ -216,3 +216,21 @@ def test_symbol_tools_respect_denied_paths(workspace: Path) -> None:
     )
     assert hidden_imports.ok is True
     assert hidden_imports.output == "no imports"
+
+
+def test_run_verification_supports_all_checks(workspace: Path) -> None:
+    sandbox = FakeSandbox()
+    policy = Policy(allow_shell=True, allowed_commands=("pytest", "ruff", "mypy"))
+    registry = workspace_registry(
+        SandboxedWorkspaceTools(workspace, policy, sandbox), extended=True
+    )
+    result = registry.invoke(ToolCall("a1", "run_verification", {"check": "all"}), policy)
+    assert result.ok is True
+    assert sandbox.commands == [
+        ["pytest", "-q"],
+        ["ruff", "check", "."],
+        ["mypy", "src"],
+    ]
+    assert "test:" in result.output
+    assert "lint:" in result.output
+    assert "type:" in result.output

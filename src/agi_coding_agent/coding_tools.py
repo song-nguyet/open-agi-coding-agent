@@ -283,7 +283,7 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
                 "shell",
                 "Run a fixed test, lint, or type check command.",
                 _object_schema(
-                    {"check": {"type": "string", "enum": ["test", "lint", "type"]}},
+                    {"check": {"type": "string", "enum": ["test", "lint", "type", "all"]}},
                     ["check"],
                 ),
             ),
@@ -508,9 +508,17 @@ def _apply_patch_tool(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
 
 def _verification(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     check = _string_arg(args, "check")
-    if check not in _VERIFICATION_COMMANDS:
-        raise ToolArgumentError("check must be one of test, lint, type")
-    result = tools.run_shell(list(_VERIFICATION_COMMANDS[check]), timeout_seconds=120.0)
-    if result.timed_out:
-        raise ToolArgumentError("verification timed out")
-    return f"{check}: exit_code={result.returncode}\n{result.output}"
+    names: tuple[str, ...]
+    if check == "all":
+        names = ("test", "lint", "type")
+    elif check in _VERIFICATION_COMMANDS:
+        names = (check,)
+    else:
+        raise ToolArgumentError("check must be one of test, lint, type, all")
+    outputs: list[str] = []
+    for name in names:
+        result = tools.run_shell(list(_VERIFICATION_COMMANDS[name]), timeout_seconds=120.0)
+        if result.timed_out:
+            raise ToolArgumentError(f"{name} verification timed out")
+        outputs.append(f"{name}: exit_code={result.returncode}\n{result.output}")
+    return "\n".join(outputs)
