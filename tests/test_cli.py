@@ -1366,3 +1366,16 @@ def test_cli_files_lists_with_pattern_and_deny_path(tmp_path, capsys) -> None:
     assert json.loads(capsys.readouterr().out) == ["a.py"]
     assert main(["files", "--workspace", str(workspace)]) == 0
     assert "a.py" in capsys.readouterr().out
+
+
+def test_cli_text_inputs_reject_oversized_and_symlink(tmp_path, capsys) -> None:
+    big = tmp_path / "big.txt"
+    big.write_text("a" * 5_000_001, encoding="utf-8")
+    assert main(["scan-secrets", str(big)]) == 2
+    assert "error:" in capsys.readouterr().err
+    real = tmp_path / "real.txt"
+    real.write_text("hello\n", encoding="utf-8")
+    link = tmp_path / "link.txt"
+    link.symlink_to(real)
+    assert main(["scan-secrets", str(link)]) == 2
+    assert "error:" in capsys.readouterr().err
