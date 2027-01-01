@@ -33,6 +33,7 @@ from .github_draft import (
     preview_from_issue,
     submit_approved_draft,
 )
+from .imports import ImportEdge, ImportGraph, ImportGraphError
 from .improvement import ImprovementCycle, ImprovementCycleResult
 from .index import IndexedChunk, RepositoryIndex, RepositoryIndexError, SearchSnippet
 from .injection import InjectionFinding, InjectionScanError, InjectionScanner

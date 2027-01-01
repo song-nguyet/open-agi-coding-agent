@@ -19,6 +19,10 @@ class Task:
     workspace: str
     task_id: str = "local-task"
 
+    def to_dict(self) -> dict[str, str]:
+        """Return the task fields as a JSON-serializable dictionary."""
+        return {"prompt": self.prompt, "workspace": self.workspace, "task_id": self.task_id}
+
 
 @dataclass(frozen=True)
 class PlanStep:
