@@ -48,3 +48,15 @@ def test_docker_sandbox_factory_selects_image(workspace: Path) -> None:
     assert sandbox.config.image == "agent-sandbox:test"
     with pytest.raises(ValueError):
         docker_sandbox_factory("  ")
+
+
+def test_sandbox_config_validates_memory_and_cpus() -> None:
+    assert SandboxConfig(memory="1g", cpus="2").memory == "1g"
+    with pytest.raises(ValueError):
+        SandboxConfig(memory="lots")
+    with pytest.raises(ValueError):
+        SandboxConfig(memory="0")
+    with pytest.raises(ValueError):
+        SandboxConfig(cpus="0")
+    with pytest.raises(ValueError):
+        SandboxConfig(cpus="nan")
