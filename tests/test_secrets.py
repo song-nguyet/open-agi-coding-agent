@@ -52,3 +52,32 @@ def test_cli_scan_secrets(tmp_path, capsys) -> None:
     assert "no secrets" in capsys.readouterr().out
     assert main(["scan-secrets", str(tmp_path / "missing.txt")]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_context_assembler_and_cli_can_scan_secrets(tmp_path, capsys) -> None:
+    from agi_coding_agent.cli import main
+    from agi_coding_agent.context import ContextAssembler
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "leak.txt").write_text("ghp_" + "F" * 30 + "\n", encoding="utf-8")
+    packet = ContextAssembler(scan_for_secrets=True).build("read leak", ws)
+    assert packet.secret_findings
+    assert packet.secret_findings[0].kind == "github_token"
+    assert "F" * 30 not in json.dumps(packet.to_dict())
+    assert ContextAssembler().build("read leak", ws).secret_findings == ()
+    assert (
+        main(
+            [
+                "context",
+                "read leak",
+                "--workspace",
+                str(ws),
+                "--scan-secrets",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["secret_findings"]

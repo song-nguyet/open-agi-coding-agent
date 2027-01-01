@@ -11,6 +11,7 @@ from .imports import ImportGraph
 from .index import RepositoryIndex
 from .injection import InjectionFinding, InjectionScanner
 from .memory import MemoryStore
+from .secrets import SecretFinding, SecretScanner
 from .skills import SkillCatalog, SkillManifest
 from .symbols import SymbolIndex
 from .tracing import redact
@@ -34,6 +35,7 @@ class ContextPacket:
     symbol_refs: tuple[str, ...] = ()
     injection_findings: tuple[InjectionFinding, ...] = ()
     import_refs: tuple[str, ...] = ()
+    secret_findings: tuple[SecretFinding, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -46,6 +48,7 @@ class ContextPacket:
             "symbol_refs": list(self.symbol_refs),
             "injection_findings": [finding.to_dict() for finding in self.injection_findings],
             "import_refs": list(self.import_refs),
+            "secret_findings": [finding.to_dict() for finding in self.secret_findings],
         }
 
 
@@ -90,6 +93,7 @@ class ContextAssembler:
         max_symbols: int = 5,
         max_imports: int = 5,
         scan_for_injection: bool = False,
+        scan_for_secrets: bool = False,
         max_injection_findings: int = 20,
     ) -> None:
         if (
@@ -113,6 +117,7 @@ class ContextAssembler:
         self.import_graph = import_graph
         self.max_imports = max_imports
         self.scan_for_injection = scan_for_injection
+        self.scan_for_secrets = scan_for_secrets
         self.max_injection_findings = max_injection_findings
 
     def build(self, prompt: str, workspace: Path | None = None) -> ContextPacket:
@@ -266,6 +271,38 @@ class ContextAssembler:
                         )
                     )
             findings = tuple(collected[: self.max_injection_findings])
+        secret_findings: tuple[SecretFinding, ...] = ()
+        if self.scan_for_secrets:
+            secret_scanner = SecretScanner()
+            secret_collected: list[SecretFinding] = list(
+                secret_scanner.scan(body, max_findings=self.max_injection_findings)
+            )
+            scan_chars = 0
+            if workspace is not None:
+                resolved = workspace.expanduser().resolve(strict=True)
+                for relative in files[: min(self.max_files, 50)]:
+                    if (
+                        scan_chars >= 20_000
+                        or len(secret_collected) >= self.max_injection_findings
+                    ):
+                        break
+                    path = resolved / relative
+                    try:
+                        if path.is_symlink() or path.stat().st_size > 20_000:
+                            continue
+                        text = path.read_text(encoding="utf-8")
+                    except (OSError, UnicodeDecodeError):
+                        continue
+                    if len(text) > 2_000:
+                        text = text[:2_000]
+                    scan_chars += len(text)
+                    secret_collected.extend(
+                        secret_scanner.scan(
+                            text,
+                            max_findings=self.max_injection_findings - len(secret_collected),
+                        )
+                    )
+            secret_findings = tuple(secret_collected[: self.max_injection_findings])
         return ContextPacket(
             body[: self.max_chars],
             tuple(memory_ids),
@@ -276,4 +313,5 @@ class ContextAssembler:
             tuple(symbol_refs),
             findings,
             tuple(import_refs),
+            secret_findings,
         )

@@ -119,6 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--symbols", action="store_true", help="Include relevant Python symbols in context")
     context.add_argument("--imports", action="store_true", help="Include relevant internal import edges in context")
     context.add_argument("--scan-injection", action="store_true", help="Scan assembled context and workspace files")
+    context.add_argument("--scan-secrets", action="store_true", help="Scan assembled context and workspace files for secret tokens")
     context.add_argument("--max-chars", type=int, default=4000)
     context.add_argument("--json", action="store_true", help="Emit structured JSON")
     skills = subparsers.add_parser("skills", help="List validated skill manifests from a catalog directory")
@@ -384,6 +385,7 @@ def main(argv: list[str] | None = None) -> int:
                 import_graph=import_graph,
                 max_chars=args.max_chars,
                 scan_for_injection=args.scan_injection,
+                scan_for_secrets=args.scan_secrets,
             ).build(args.prompt, Path(workspace))
             if args.json:
                 print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))
