@@ -204,3 +204,33 @@ def test_context_warning_formatter_reports_injection_and_secrets(tmp_path: Path)
     assert any("warning: prompt injection pattern" in line for line in lines)
     assert any("warning: secret token" in line for line in lines)
     assert all("Q" * 30 not in line for line in lines)
+
+
+def test_context_redacts_secret_tokens_in_memory_and_skills(tmp_path: Path) -> None:
+    from agi_coding_agent.memory import MemoryStore, new_memory
+    from agi_coding_agent.skills import SkillCatalog
+
+    fake = "sk-" + "R" * 24
+    store = MemoryStore(tmp_path / "memory.jsonl")
+    store.add(new_memory(f"Use key {fake} for local tests", "src", approved=True))
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    (skills / "skill.json").write_text(
+        json.dumps(
+            {
+                "skill_id": "secret-skill",
+                "version": "1.0.0",
+                "summary": f"Use token {fake} carefully",
+                "inputs": ["workspace"],
+                "outputs": ["report"],
+                "permissions": ["workspace-read"],
+                "evaluation_refs": ["eval:001"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    packet = ContextAssembler(
+        memory_store=store, skill_catalog=SkillCatalog(skills)
+    ).build("use key local tests token carefully")
+    assert fake not in packet.text
+    assert "[REDACTED]" in packet.text
