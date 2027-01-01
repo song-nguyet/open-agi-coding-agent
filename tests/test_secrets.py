@@ -105,3 +105,20 @@ def test_cli_run_warns_on_secret_context(tmp_path, capsys) -> None:
     assert "G" * 30 not in captured.err
     payload = json.loads(captured.out)
     assert payload["status"] == "completed"
+
+
+def test_secret_scanner_detects_bearer_and_connection_strings() -> None:
+    text = (
+        "Authorization: Bearer abcdefghijklmnop12345\n"
+        "postgres://user:supersecret@db.example:5432/app\n"
+    )
+    findings = SecretScanner().scan(text)
+    kinds = {finding.kind for finding in findings}
+    assert "bearer_token" in kinds
+    assert "connection_string" in kinds
+    dumped = json.dumps([finding.to_dict() for finding in findings])
+    assert "abcdefghijklmnop12345" not in dumped
+    assert "supersecret" not in dumped
+    cleaned = redact_secrets(text)
+    assert "abcdefghijklmnop12345" not in cleaned
+    assert "supersecret" not in cleaned

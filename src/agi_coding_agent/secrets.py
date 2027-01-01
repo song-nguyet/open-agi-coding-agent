@@ -20,6 +20,14 @@ _TOKEN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "jwt",
         re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
     ),
+    ("bearer_token", re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._-]{10,}")),
+    (
+        "connection_string",
+        re.compile(
+            r"(?i)\b(postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://"
+            r"[^:\s/@]+:[^@\s]+@[^\s]+"
+        ),
+    ),
 )
 
 
@@ -40,9 +48,10 @@ class SecretFinding:
 def redact_secrets(text: str, limit: int = 4096) -> str:
     if limit < 0:
         raise ValueError("redaction limit must be non-negative")
-    cleaned = _KEY_VALUE_PATTERN.sub(r"\1\2[REDACTED]", text)
+    cleaned = text
     for _, pattern in _TOKEN_PATTERNS:
         cleaned = pattern.sub("[REDACTED]", cleaned)
+    cleaned = _KEY_VALUE_PATTERN.sub(r"\1\2[REDACTED]", cleaned)
     return cleaned[:limit]
 
 
