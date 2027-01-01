@@ -103,9 +103,18 @@ class WorkspaceTools:
             raise PermissionError("command is not in the approved allowlist")
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive and finite")
+        clean_env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": str(self.workspace),
+            "TMPDIR": os.environ.get("TMPDIR", "/tmp"),
+            "LANG": "C.UTF-8",
+            "LC_ALL": "C.UTF-8",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
         process = subprocess.Popen(
             [resolved_executable, *argv[1:]],
             cwd=self.workspace,
+            env=clean_env,
             shell=False,
             start_new_session=True,
             stdout=subprocess.PIPE,
