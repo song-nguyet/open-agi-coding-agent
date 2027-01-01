@@ -5,7 +5,7 @@ from __future__ import annotations
 from .models import Task
 from .provider import ModelProvider
 from .runtime import BoundedRuntime, Pricing, RuntimeConfig
-from .tracing import redact
+from .tracing import EventSink, redact
 
 MAX_ROLE_CONTEXT_CHARS = 12_000
 
@@ -27,6 +27,7 @@ class ProviderRoleRunner:
         max_output_chars: int = 16_000,
         pricing: Pricing | None = None,
         max_cost_usd: float | None = None,
+        sink: EventSink | None = None,
     ) -> None:
         if max_steps < 1 or max_tokens < 1 or max_output_chars < 1 or timeout_seconds <= 0:
             raise RoleRunnerError("role runner limits must be positive")
@@ -48,6 +49,7 @@ class ProviderRoleRunner:
         self.max_output_chars = max_output_chars
         self.pricing = pricing
         self.max_cost_usd = max_cost_usd
+        self.sink = sink
 
     def __call__(self, role: str, context: str) -> str:
         return self.run(role, context)
@@ -70,7 +72,7 @@ class ProviderRoleRunner:
                 pricing=self.pricing,
                 max_cost_usd=self.max_cost_usd,
             )
-        ).run(Task(prompt, "."), self.provider)
+        ).run(Task(prompt, "."), self.provider, sink=self.sink)
         if result.status != "completed":
             raise RoleRunnerError("role did not complete within budgets")
         return redact(result.response, self.max_output_chars)

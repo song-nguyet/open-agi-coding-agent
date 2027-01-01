@@ -122,6 +122,7 @@
 - Added policy-gated `delete_file` tool to the extended workspace registry.
 - Added CLI `trajectory` summary command.
 - Added workspace context options to `run_roles.py`.
+- Added runtime event sink streaming, `ProviderRoleRunner(sink=...)`, and `run_roles.py --trace`.
 
 ## 0.1.0-dev0
 

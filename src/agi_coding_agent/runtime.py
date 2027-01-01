@@ -12,7 +12,7 @@ from .models import Event, Task
 from .policy import Policy
 from .provider import DryRunProvider, ModelProvider, ProviderMessage, ProviderResponse
 from .registry import ToolRegistry
-from .tracing import redact
+from .tracing import EventSink, redact
 
 MAX_OBSERVATION_CHARS = 8_000
 OMITTED_CONTEXT_MARKER = "[earlier context omitted]\n"
@@ -177,6 +177,7 @@ class BoundedRuntime:
         cancel_event: ThreadEvent | None = None,
         tools: ToolRegistry | None = None,
         policy: Policy | None = None,
+        sink: EventSink | None = None,
     ) -> RuntimeResult:
         provider = provider or DryRunProvider()
         cancel_event = cancel_event or ThreadEvent()
@@ -190,9 +191,15 @@ class BoundedRuntime:
         messages: list[ProviderMessage] = [ProviderMessage("user", task.prompt)]
         started = monotonic()
         last_response = ""
+
+        def record_event(event: Event) -> None:
+            state.events.append(event)
+            if sink is not None:
+                sink.emit(event)
+
         while not state.completed:
             if cancel_event.is_set():
-                state.events.append(Event("task.cancelled", "Task cancelled before the next provider turn"))
+                record_event(Event("task.cancelled", "Task cancelled before the next provider turn"))
                 return RuntimeResult(task.task_id, "cancelled", last_response, state)
             if monotonic() - started >= self.config.timeout_seconds:
                 raise RuntimeLimitError("task exceeded timeout budget")
@@ -235,7 +242,7 @@ class BoundedRuntime:
                 messages.append(
                     ProviderMessage("assistant", response.text, response.tool_calls)
                 )
-            state.events.append(
+            record_event(
                 Event(
                     "provider.completed",
                     "Provider turn completed",
@@ -246,7 +253,7 @@ class BoundedRuntime:
                 for call in response.tool_calls:
                     if tools is None:
                         observation = f"tool {call.name} unavailable: no tool registry configured"
-                        state.events.append(
+                        record_event(
                             Event("tool.denied", "Tool call rejected", metadata={"tool": call.name})
                         )
                     else:
@@ -254,7 +261,7 @@ class BoundedRuntime:
                         observation = redact(f"tool {call.name} ok={result.ok}: {result.output}")[
                             :MAX_OBSERVATION_CHARS
                         ]
-                        state.events.append(
+                        record_event(
                             Event(
                                 "tool.completed",
                                 "Tool call completed",
@@ -276,7 +283,7 @@ class BoundedRuntime:
                             )
                         )
             state.completed = response.done and not response.tool_calls
-        state.events.append(Event("task.completed", "Task completed within configured budgets"))
+        record_event(Event("task.completed", "Task completed within configured budgets"))
         return RuntimeResult(task.task_id, "completed", last_response, state)
 
 
