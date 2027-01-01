@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `--extended-tools` / `--no-extended-tools` flags to `run_best_of_n.py`, `run_verified_task.py`, and `run_fix_pipeline.py`.
 - Fixed workflow scripts passing unstripped `--deny-path` values to the tool policy, keeping policy, index, and context filters consistent.
 - Fixed `BestOfNRunner` ignoring its `extended_tools` setting.
 - Added optional `path_prefix` filtering and bounded output to the extended `search_repo` tool, matching `search_files`.

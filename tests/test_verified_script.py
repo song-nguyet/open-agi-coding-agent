@@ -40,6 +40,7 @@ def test_run_verified_task_default_checkpoints_dir_is_outside_workspace(
             "do work",
             "--workspace",
             ".",
+            "--no-extended-tools",
             "--output",
             str(output),
         ],
@@ -49,4 +50,5 @@ def test_run_verified_task_default_checkpoints_dir_is_outside_workspace(
     workspace_resolved = workspace.resolve()
     assert checkpoints_dir != workspace_resolved
     assert workspace_resolved not in checkpoints_dir.parents
+    assert seen["extended_tools"] is False
     capsys.readouterr()

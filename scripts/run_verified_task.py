@@ -40,6 +40,7 @@ def main() -> int:
     parser.add_argument("--check", action="append", choices=sorted(CHECKS), default=[])
     parser.add_argument("--max-attempts", type=int, default=3)
     parser.add_argument("--max-steps", type=int, default=8)
+    parser.add_argument("--extended-tools", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--checkpoints-dir", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=Path("build/verified-result.json"))
@@ -137,6 +138,7 @@ def main() -> int:
                 max_cost_usd=max_cost_usd,
                 max_total_cost_usd=args.max_total_cost_usd,
                 max_context_chars=args.max_context_chars,
+                extended_tools=args.extended_tools,
             )
             result = runner.run(args.prompt)
     except (VerifiedRunError, ValueError) as exc:

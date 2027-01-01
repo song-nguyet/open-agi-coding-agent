@@ -43,6 +43,7 @@ def main() -> int:
     parser.add_argument("--deny-path", action="append", default=[], help="Denied workspace path glob")
     parser.add_argument("--check", action="append", choices=sorted(CHECKS), default=[])
     parser.add_argument("--max-attempts", type=int, default=3)
+    parser.add_argument("--extended-tools", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--output", type=Path, default=Path("build/fix-pipeline-result.json"))
     parser.add_argument("--memory-file", type=Path, help="Approved memory JSONL to build context from")
     parser.add_argument("--skills-dir", type=Path, help="Declarative skill manifest directory for context")
@@ -149,6 +150,7 @@ def main() -> int:
                 max_cost_usd=max_cost_usd,
                 max_total_cost_usd=args.max_total_cost_usd,
                 max_context_chars=args.max_context_chars,
+                extended_tools=args.extended_tools,
             )
             result = pipeline.run()
         except ValueError as exc:

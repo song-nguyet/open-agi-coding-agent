@@ -59,6 +59,7 @@ def test_run_fix_pipeline_builds_context_from_memory_and_index(
             "--memory-file",
             str(memory_file),
             "--build-index",
+            "--no-extended-tools",
             "--output",
             str(output),
         ],
@@ -71,4 +72,5 @@ def test_run_fix_pipeline_builds_context_from_memory_and_index(
     assert "Workspace files" in text
     assert "a.py" in text
     assert output.read_text(encoding="utf-8") == "{}"
+    assert seen["extended_tools"] is False
     assert "status=passed" in capsys.readouterr().out

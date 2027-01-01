@@ -70,6 +70,7 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
             "--build-index",
             "--deny-path",
             " secret* ",
+            "--no-extended-tools",
             "--output",
             str(output),
         ],
@@ -86,4 +87,5 @@ def test_run_best_of_n_builds_context_provider(tmp_path: Path, monkeypatch, caps
     assert "secret.py" not in text
     assert output.read_text(encoding="utf-8") == "{}"
     assert seen["policy"].denied_paths == ("secret*",)
+    assert seen["extended_tools"] is False
     capsys.readouterr()
