@@ -166,6 +166,7 @@
 - Redacted secret token defaults in indexed symbol signatures.
 - Redacted secret tokens in assembled memory and skill context lines.
 - Added `configured` API-key availability flags to CLI `providers`.
+- Added workspace text search CLI command with deny-path and redaction.
 
 ## 0.1.0-dev0
 
