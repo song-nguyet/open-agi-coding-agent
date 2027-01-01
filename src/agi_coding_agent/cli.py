@@ -89,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--price-input-per-million", type=float, default=None)
     run.add_argument("--price-output-per-million", type=float, default=None)
     run.add_argument("--trace", type=Path, default=None, help="Write redacted JSONL events to this path")
+    run.add_argument("--output", type=Path, default=None, help="Write final result to a file")
     draft = subparsers.add_parser("draft-preview", help="Preview a draft PR payload without network access")
     draft.add_argument("repository", help="GitHub owner/name")
     draft.add_argument("issue_number", type=int)
@@ -433,10 +434,16 @@ def main(argv: list[str] | None = None) -> int:
                 tools=tools,
                 policy=policy,
             )
-            if args.json:
-                print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+            rendered = (
+                json.dumps(result.to_dict(), indent=2, sort_keys=True)
+                if args.json
+                else result.summary
+            )
+            if args.output is not None:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(rendered + "\n", encoding="utf-8")
             else:
-                print(result.summary)
+                print(rendered)
             return 0 if result.status == "completed" else 1
         if args.command == "draft-preview":
             preview = preview_from_issue(
