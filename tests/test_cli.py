@@ -1239,3 +1239,27 @@ def test_memory_stats_counts_states(tmp_path, capsys) -> None:
     assert main(["memory", "stats", "--memory-file", str(memory_file)]) == 0
     text = capsys.readouterr().out
     assert "total=3" in text and "expired=1" in text
+
+
+def test_cli_apply_patch_respects_deny_path(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    patch_path = tmp_path / "p.diff"
+    patch_path.write_text("--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n", encoding="utf-8")
+    assert (
+        main(
+            [
+                "apply-patch",
+                str(patch_path),
+                "--workspace",
+                str(workspace),
+                "--allow-write",
+                "--deny-path",
+                "a.txt",
+            ]
+        )
+        == 2
+    )
+    assert "error:" in capsys.readouterr().err
+    assert (workspace / "a.txt").read_text(encoding="utf-8") == "one\n"

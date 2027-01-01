@@ -151,6 +151,7 @@
 - Added bounded `AGI_MAX_TOKENS` setting wired into CLI run.
 - Added env defaults for context/cost/pricing settings with CLI override.
 - Stripped host environment inheritance from allowlisted shell tool subprocesses.
+- Added `--deny-path` protection to CLI `apply-patch`.
 
 ## 0.1.0-dev0
 
