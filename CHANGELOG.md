@@ -155,6 +155,7 @@
 - Added `--deny-path` protection to CLI `apply-patch`.
 - Validated sandbox memory/cpu configuration values.
 - Reject empty execution suites in CLI `validate-suite`.
+- Added baseline report comparison and regression gating to `run_execution_eval.py`.
 
 ## 0.1.0-dev0
 
