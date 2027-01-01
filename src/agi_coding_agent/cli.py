@@ -23,6 +23,7 @@ from .index import RepositoryIndex
 from .injection import InjectionScanner
 from .memory import MemoryStore
 from .models import Task
+from .overview import analyze_repository
 from .patch import apply_unified_patch
 from .policy import DEFAULT_ALLOWED_COMMANDS, Policy
 from .provider import (
@@ -144,6 +145,11 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--max-chars", type=int, default=20_000)
         if action in {"create", "diff", "patch", "list"}:
             sub.add_argument("--json", action="store_true")
+    overview = subparsers.add_parser("overview", help="Summarize repository structure and safety signals")
+    overview.add_argument("directory", type=Path)
+    overview.add_argument("--scan-injection", action="store_true")
+    overview.add_argument("--output", type=Path, default=None)
+    overview.add_argument("--json", action="store_true")
     imports = subparsers.add_parser("imports", help="Build and inspect the Python import graph")
     imports.add_argument("directory", type=Path)
     imports.add_argument("--cycles", action="store_true")
@@ -377,6 +383,22 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))
             else:
                 print(packet.text)
+            return 0
+        if args.command == "overview":
+            overview_result = analyze_repository(
+                args.directory, scan_for_injection=args.scan_injection
+            )
+            if args.output is not None:
+                overview_result.write(args.output)
+            if args.json:
+                print(json.dumps(overview_result.to_dict(), indent=2, sort_keys=True))
+            else:
+                print(
+                    f"files={overview_result.file_count} symbols={overview_result.symbol_count} "
+                    f"imports={overview_result.import_edge_count} "
+                    f"cycles={len(overview_result.cycles)} "
+                    f"injection={len(overview_result.injection_findings)}"
+                )
             return 0
         if args.command == "imports":
             graph = ImportGraph.build(args.directory)

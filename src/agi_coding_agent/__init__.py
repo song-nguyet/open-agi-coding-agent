@@ -58,6 +58,7 @@ from .multi_agent import (
     acceptance_coverage,
     compare_runs,
 )
+from .overview import RepositoryOverview, RepositoryOverviewError, analyze_repository
 from .patch import (
     FilePatch,
     Hunk,
@@ -205,6 +206,8 @@ __all__ = [
     "ReportTransition",
     "RepositoryIndex",
     "RepositoryIndexError",
+    "RepositoryOverview",
+    "RepositoryOverviewError",
     "RepositoryReader",
     "RetryProvider",
     "ReviewDecision",
@@ -242,6 +245,7 @@ __all__ = [
     "WorkspaceCheckpoint",
     "__version__",
     "acceptance_coverage",
+    "analyze_repository",
     "apply_unified_patch",
     "approve_memory_candidate",
     "compare_execution_reports",
