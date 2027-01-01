@@ -193,7 +193,8 @@ def test_list_files_tool_supports_glob_pattern(workspace: Path) -> None:
 
 def test_symbol_tools_respect_denied_paths(workspace: Path) -> None:
     (workspace / "secret.py").write_text(
-        "def hidden():\n    pass\n\nvalue = hidden()\n", encoding="utf-8"
+        "from allowed import visible\n\ndef hidden():\n    pass\n\nvalue = hidden()\n",
+        encoding="utf-8",
     )
     (workspace / "allowed.py").write_text("def visible():\n    return 1\n", encoding="utf-8")
     policy = Policy(denied_paths=("secret*",))
@@ -207,3 +208,11 @@ def test_symbol_tools_respect_denied_paths(workspace: Path) -> None:
     visible = registry.invoke(ToolCall("3", "find_symbol", {"query": "visible"}), policy)
     assert visible.ok is True
     assert "visible" in visible.output
+    imports = registry.invoke(ToolCall("4", "find_imports", {}), policy)
+    assert imports.ok is True
+    assert "secret.py" not in imports.output
+    hidden_imports = registry.invoke(
+        ToolCall("5", "find_imports", {"path": "secret.py"}), policy
+    )
+    assert hidden_imports.ok is True
+    assert hidden_imports.output == "no imports"

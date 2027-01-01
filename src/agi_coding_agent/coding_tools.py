@@ -444,7 +444,7 @@ def _find_imports(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     module = args.get("module")
     if module is not None and not isinstance(module, str):
         raise ToolArgumentError("module must be a string")
-    graph = ImportGraph.build(tools.workspace)
+    graph = ImportGraph.build(tools.workspace, denied_paths=tools.policy.denied_paths)
     if cycles:
         found = graph.cycles()
         if not found:
