@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import selectors
 import shutil
@@ -88,8 +89,8 @@ class WorkspaceTools:
         resolved_executable = shutil.which(argv[0])
         if resolved_executable is None or str(Path(resolved_executable).resolve()) not in allowed:
             raise PermissionError("command is not in the approved allowlist")
-        if timeout_seconds <= 0:
-            raise ValueError("timeout_seconds must be positive")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive and finite")
         process = subprocess.Popen(
             [resolved_executable, *argv[1:]],
             cwd=self.workspace,

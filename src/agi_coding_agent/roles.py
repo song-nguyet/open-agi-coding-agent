@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 from .models import Task
@@ -33,8 +34,14 @@ class ProviderRoleRunner:
         sink: EventSink | None = None,
         metrics_callback: Callable[[str, int, int, float], None] | None = None,
     ) -> None:
-        if max_steps < 1 or max_tokens < 1 or max_output_chars < 1 or timeout_seconds <= 0:
-            raise RoleRunnerError("role runner limits must be positive")
+        if (
+            max_steps < 1
+            or max_tokens < 1
+            or max_output_chars < 1
+            or not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+        ):
+            raise RoleRunnerError("role runner limits must be positive and finite")
         if pricing is not None and not isinstance(pricing, Pricing):
             raise RoleRunnerError("pricing must be a Pricing instance")
         if max_cost_usd is not None:
@@ -43,18 +50,20 @@ class ProviderRoleRunner:
             if (
                 isinstance(max_cost_usd, bool)
                 or not isinstance(max_cost_usd, (int, float))
+                or not math.isfinite(float(max_cost_usd))
                 or max_cost_usd <= 0
             ):
-                raise RoleRunnerError("max_cost_usd must be positive")
+                raise RoleRunnerError("max_cost_usd must be positive and finite")
         if max_total_cost_usd is not None:
             if pricing is None:
                 raise RoleRunnerError("pricing is required when max_total_cost_usd is configured")
             if (
                 isinstance(max_total_cost_usd, bool)
                 or not isinstance(max_total_cost_usd, (int, float))
+                or not math.isfinite(float(max_total_cost_usd))
                 or max_total_cost_usd <= 0
             ):
-                raise RoleRunnerError("max_total_cost_usd must be positive")
+                raise RoleRunnerError("max_total_cost_usd must be positive and finite")
         self.provider = provider
         self.max_steps = max_steps
         self.max_tokens = max_tokens

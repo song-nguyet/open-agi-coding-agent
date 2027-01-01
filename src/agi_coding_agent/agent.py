@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -27,8 +28,13 @@ class Agent:
     max_cost_usd: float | None = None
 
     def __post_init__(self) -> None:
-        if self.max_steps < 1 or self.max_tokens < 1 or self.timeout_seconds <= 0:
-            raise ValueError("agent budgets must be positive")
+        if (
+            self.max_steps < 1
+            or self.max_tokens < 1
+            or not math.isfinite(self.timeout_seconds)
+            or self.timeout_seconds <= 0
+        ):
+            raise ValueError("agent budgets must be positive and finite")
         if self.max_context_chars is not None and self.max_context_chars < 1:
             raise ValueError("max_context_chars must be positive")
 

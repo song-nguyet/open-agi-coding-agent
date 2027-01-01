@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -108,16 +109,33 @@ class VerifiedCodingRunner:
     ) -> None:
         if max_attempts < 1:
             raise VerifiedRunError("max_attempts must be positive")
+        if (
+            not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+            or not math.isfinite(check_timeout_seconds)
+            or check_timeout_seconds <= 0
+        ):
+            raise VerifiedRunError("timeout_seconds and check_timeout_seconds must be positive and finite")
         if max_cost_usd is not None:
             if pricing is None:
                 raise VerifiedRunError("pricing is required when max_cost_usd is configured")
-            if max_cost_usd <= 0:
-                raise VerifiedRunError("max_cost_usd must be positive")
+            if (
+                isinstance(max_cost_usd, bool)
+                or not isinstance(max_cost_usd, (int, float))
+                or not math.isfinite(float(max_cost_usd))
+                or max_cost_usd <= 0
+            ):
+                raise VerifiedRunError("max_cost_usd must be positive and finite")
         if max_total_cost_usd is not None:
             if pricing is None:
                 raise VerifiedRunError("pricing is required when max_total_cost_usd is configured")
-            if max_total_cost_usd <= 0:
-                raise VerifiedRunError("max_total_cost_usd must be positive")
+            if (
+                isinstance(max_total_cost_usd, bool)
+                or not isinstance(max_total_cost_usd, (int, float))
+                or not math.isfinite(float(max_total_cost_usd))
+                or max_total_cost_usd <= 0
+            ):
+                raise VerifiedRunError("max_total_cost_usd must be positive and finite")
         if max_context_chars is not None and max_context_chars < 1:
             raise VerifiedRunError("max_context_chars must be positive")
         commands = tuple(verify_commands)

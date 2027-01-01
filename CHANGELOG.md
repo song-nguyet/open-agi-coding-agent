@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rejected non-finite timeout and cost-budget values across runtime, agents, providers, tools, roles, reviewer, and verified runner; reviewer prompts now redact the request and changed-file list.
 - Fixed `find_imports` workspace tool to honor policy `denied_paths` instead of exposing import edges from denied files.
 - Fixed workflow scripts ignoring `--scan-injection` / `--scan-secrets` unless another context source was enabled, and added both flags to `run_verified_task.py`.
 - Added `--extended-tools` / `--no-extended-tools` flags to `run_best_of_n.py`, `run_verified_task.py`, and `run_fix_pipeline.py`.

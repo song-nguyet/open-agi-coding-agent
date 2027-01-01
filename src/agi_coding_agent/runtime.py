@@ -134,8 +134,13 @@ class RuntimeConfig:
     max_context_chars: int | None = None
 
     def __post_init__(self) -> None:
-        if self.max_steps < 1 or self.max_tokens < 1 or self.timeout_seconds <= 0:
-            raise ValueError("runtime budgets must be positive")
+        if (
+            self.max_steps < 1
+            or self.max_tokens < 1
+            or not math.isfinite(self.timeout_seconds)
+            or self.timeout_seconds <= 0
+        ):
+            raise ValueError("runtime budgets must be positive and finite")
         if self.max_context_chars is not None and (
             isinstance(self.max_context_chars, bool)
             or not isinstance(self.max_context_chars, int)

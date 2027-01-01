@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -137,7 +138,11 @@ class OpenAICompatibleProvider:
             raise ValueError("base_url must use http or https")
         if not model.strip():
             raise ValueError("model must be non-empty")
-        if timeout_seconds <= 0 or max_retries < 0:
+        if (
+            not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+            or max_retries < 0
+        ):
             raise ValueError("timeout and retry settings must be valid")
         if auth_style not in {"bearer", "api-key"}:
             raise ValueError("auth_style must be bearer or api-key")
@@ -299,7 +304,12 @@ class AnthropicProvider:
             raise ValueError("model must be non-empty")
         if not base_url.startswith(("http://", "https://")):
             raise ValueError("base_url must use http or https")
-        if timeout_seconds <= 0 or max_retries < 0 or max_tokens < 1:
+        if (
+            not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+            or max_retries < 0
+            or max_tokens < 1
+        ):
             raise ValueError("timeout, retry, and token settings must be valid")
         self._api_key = api_key
         self.model = model
@@ -435,7 +445,11 @@ class GeminiProvider:
             raise ValueError("model must be non-empty")
         if not base_url.startswith(("http://", "https://")):
             raise ValueError("base_url must use http or https")
-        if timeout_seconds <= 0 or max_retries < 0:
+        if (
+            not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+            or max_retries < 0
+        ):
             raise ValueError("timeout and retry settings must be valid")
         self._api_key = api_key
         self.model = model

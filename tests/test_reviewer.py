@@ -70,3 +70,24 @@ def test_reviewer_reports_redacted_export() -> None:
     payload = decision.to_dict()
     assert "sk-secret-value" not in json.dumps(payload)
     assert payload["approved"] is True
+
+
+def test_reviewer_redacts_request_and_rejects_nonfinite_budgets() -> None:
+    from agi_coding_agent.runtime import Pricing
+
+    provider = CapturingProvider("APPROVE: ok")
+    reviewer = DiffReviewer(provider)
+    secret = "ghp_" + "J" * 30
+    reviewer.review(
+        f"Fix issue leaking {secret} and api_key=sk-secret-value",
+        "+x\n",
+        (("modified", "a.py"),),
+    )
+    assert secret not in provider.prompts[0]
+    assert "sk-secret-value" not in provider.prompts[0]
+    assert "[REDACTED]" in provider.prompts[0]
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ReviewerError):
+            DiffReviewer(provider, timeout_seconds=bad)
+        with pytest.raises(ReviewerError):
+            DiffReviewer(provider, pricing=Pricing(1.0, 1.0), max_cost_usd=bad)

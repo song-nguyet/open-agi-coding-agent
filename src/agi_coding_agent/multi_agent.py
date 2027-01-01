@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from threading import Event
@@ -32,8 +33,13 @@ class WorkflowBudget:
     timeout_seconds: float = 120.0
 
     def __post_init__(self) -> None:
-        if self.max_roles < 1 or self.max_output_chars < 1 or self.timeout_seconds <= 0:
-            raise ValueError("workflow budgets must be positive")
+        if (
+            self.max_roles < 1
+            or self.max_output_chars < 1
+            or not math.isfinite(self.timeout_seconds)
+            or self.timeout_seconds <= 0
+        ):
+            raise ValueError("workflow budgets must be positive and finite")
 
 
 RoleRunner = Callable[[str, str], str]
