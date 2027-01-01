@@ -1203,3 +1203,36 @@ def test_cli_checkpoint_restore_dry_run_previews_changes(tmp_path, capsys) -> No
     output = capsys.readouterr().out
     assert "modified a.txt" in output
     assert (workspace / "a.txt").read_text(encoding="utf-8") == "two\n"
+
+
+def test_memory_stats_counts_states(tmp_path, capsys) -> None:
+    from agi_coding_agent.memory import MemoryRecord, MemoryStore
+
+    memory_file = tmp_path / "memory.jsonl"
+    store = MemoryStore(memory_file)
+    store.add(MemoryRecord("a", "approved", "src", 0.5, "2026-01-01T00:00:00+00:00", None, approved=True))
+    store.add(MemoryRecord("b", "pending", "src", 0.5, "2026-01-01T00:00:00+00:00", None, approved=False))
+    store.add(
+        MemoryRecord(
+            "c",
+            "expired",
+            "src",
+            0.5,
+            "2026-01-01T00:00:00+00:00",
+            "2026-01-02T00:00:00+00:00",
+            approved=True,
+        )
+    )
+    summary = store.summary()
+    assert summary == {
+        "schema_version": 1,
+        "total": 3,
+        "approved": 1,
+        "pending": 1,
+        "expired": 1,
+    }
+    assert main(["memory", "stats", "--memory-file", str(memory_file), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == summary
+    assert main(["memory", "stats", "--memory-file", str(memory_file)]) == 0
+    text = capsys.readouterr().out
+    assert "total=3" in text and "expired=1" in text

@@ -144,6 +144,9 @@ def build_parser() -> argparse.ArgumentParser:
     memory_list.add_argument("--approved-only", action="store_true")
     memory_list.add_argument("--query", default=None)
     memory_list.add_argument("--json", action="store_true")
+    memory_stats = memory_sub.add_parser("stats", help="Summarize memory record states")
+    memory_stats.add_argument("--memory-file", type=Path, required=True)
+    memory_stats.add_argument("--json", action="store_true")
     memory_prune = memory_sub.add_parser("prune", help="Remove expired memory records")
     memory_prune.add_argument("--memory-file", type=Path, required=True)
     memory_prune.add_argument("--json", action="store_true")
@@ -772,6 +775,16 @@ def main(argv: list[str] | None = None) -> int:
                     print("record not found")
                     return 1
                 print(f"deleted {args.record_id}")
+                return 0
+            if args.memory_command == "stats":
+                stats = store.summary()
+                if args.json:
+                    print(json.dumps(stats, indent=2, sort_keys=True))
+                else:
+                    print(
+                        f"total={stats['total']} approved={stats['approved']} "
+                        f"pending={stats['pending']} expired={stats['expired']}"
+                    )
                 return 0
             if args.memory_command == "prune":
                 pruned_count = store.prune_expired()

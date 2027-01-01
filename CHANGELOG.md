@@ -144,6 +144,7 @@
 - Added `--extended-tools/--no-extended-tools` to execution eval and improvement-cycle scripts.
 - Added trajectory recording for best-of-N and fix-pipeline results.
 - Added `WorkspaceCheckpoint.verify` and CLI `checkpoint verify` integrity checks.
+- Added `MemoryStore.summary` and CLI `memory stats`.
 
 ## 0.1.0-dev0
 

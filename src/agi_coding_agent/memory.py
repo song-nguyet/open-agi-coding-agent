@@ -75,6 +75,27 @@ class MemoryStore:
         with self._lock:
             return self._read_all()
 
+    def summary(self, now: datetime | None = None) -> dict[str, int]:
+        current = now or datetime.now(UTC)
+        records = self._read_all()
+        approved = 0
+        pending = 0
+        expired = 0
+        for record in records:
+            if record.expires_at is not None and _parse_time(record.expires_at) <= current:
+                expired += 1
+            elif record.approved:
+                approved += 1
+            else:
+                pending += 1
+        return {
+            "schema_version": 1,
+            "total": len(records),
+            "approved": approved,
+            "pending": pending,
+            "expired": expired,
+        }
+
     def search(
         self,
         query: str,
