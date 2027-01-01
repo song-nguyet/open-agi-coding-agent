@@ -176,6 +176,12 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--dry-run", action="store_true")
         if action in {"create", "diff", "patch", "list", "verify"}:
             sub.add_argument("--json", action="store_true")
+    files = subparsers.add_parser("files", help="List workspace files with optional glob and deny patterns")
+    files.add_argument("--workspace", default=None)
+    files.add_argument("--pattern", default=None)
+    files.add_argument("--limit", type=int, default=200)
+    files.add_argument("--deny-path", action="append", default=[])
+    files.add_argument("--json", action="store_true")
     search = subparsers.add_parser("search", help="Search workspace files for a literal string")
     search.add_argument("query")
     search.add_argument("--workspace", default=None)
@@ -485,6 +491,18 @@ def main(argv: list[str] | None = None) -> int:
                 args.output.write_text(rendered + "\n", encoding="utf-8")
             else:
                 print(rendered)
+            return 0
+        if args.command == "files":
+            denied_patterns = tuple(raw.strip() for raw in args.deny_path)
+            policy = Policy(denied_paths=denied_patterns)
+            listed = RepositoryReader(Path(workspace), policy).list_files(
+                limit=args.limit, pattern=args.pattern
+            )
+            if args.json:
+                print(json.dumps(list(listed), indent=2, sort_keys=True))
+            else:
+                for path in listed:
+                    print(path)
             return 0
         if args.command == "search":
             denied_patterns = tuple(raw.strip() for raw in args.deny_path)

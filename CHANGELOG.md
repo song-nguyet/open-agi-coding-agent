@@ -167,6 +167,7 @@
 - Redacted secret tokens in assembled memory and skill context lines.
 - Added `configured` API-key availability flags to CLI `providers`.
 - Added workspace text search CLI command with deny-path and redaction.
+- Added CLI `files` listing command with glob/deny filters.
 
 ## 0.1.0-dev0
 

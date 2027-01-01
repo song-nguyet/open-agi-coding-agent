@@ -1340,3 +1340,29 @@ def test_cli_search_command(tmp_path, capsys) -> None:
     assert "a.py:1: needle" in capsys.readouterr().out
     assert main(["search", "", "--workspace", str(workspace)]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_files_lists_with_pattern_and_deny_path(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.py").write_text("x", encoding="utf-8")
+    (workspace / "b.txt").write_text("y", encoding="utf-8")
+    (workspace / "secret.py").write_text("z", encoding="utf-8")
+    assert (
+        main(
+            [
+                "files",
+                "--workspace",
+                str(workspace),
+                "--pattern",
+                "*.py",
+                "--deny-path",
+                "secret.py",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out) == ["a.py"]
+    assert main(["files", "--workspace", str(workspace)]) == 0
+    assert "a.py" in capsys.readouterr().out
