@@ -50,6 +50,9 @@ class WorkspaceToolset(Protocol):
     def replace_in_file(self, relative_path: str, old_text: str, new_text: str) -> None:
         ...
 
+    def delete_file(self, relative_path: str) -> None:
+        ...
+
     def run_shell(self, argv: list[str], timeout_seconds: float = 30.0) -> ShellResult | SandboxResult:
         ...
 
@@ -239,6 +242,15 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
                 ),
             ),
             lambda args: _find_references(tools, args),
+        )
+        registry.register(
+            ToolSpec(
+                "delete_file",
+                "write",
+                "Delete a regular file inside the approved workspace.",
+                _object_schema({"path": {"type": "string"}}, ["path"]),
+            ),
+            lambda args: _delete_file(tools, args),
         )
         registry.register(
             ToolSpec(
@@ -447,6 +459,11 @@ def _find_references(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     return "\n".join(
         f"{item.path}:{item.line} {item.kind} {item.context}" for item in results
     )
+
+
+def _delete_file(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
+    tools.delete_file(_string_arg(args, "path"))
+    return "deleted"
 
 
 def _apply_patch_tool(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
