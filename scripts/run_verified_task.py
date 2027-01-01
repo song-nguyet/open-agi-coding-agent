@@ -16,6 +16,7 @@ from agi_coding_agent.runtime import resolve_pricing
 from agi_coding_agent.sandbox import docker_sandbox_factory
 from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.symbols import SymbolIndex
+from agi_coding_agent.trajectory import TrajectoryStore, records_from_verified_result
 from agi_coding_agent.verified_runner import (
     VerifiedCodingRunner,
     VerifiedRunError,
@@ -46,6 +47,7 @@ def main() -> int:
     parser.add_argument("--max-cost-usd", type=float, default=None)
     parser.add_argument("--price-input-per-million", type=float, default=None)
     parser.add_argument("--price-output-per-million", type=float, default=None)
+    parser.add_argument("--trajectory", type=Path, default=None)
     parser.add_argument("--index-file", type=Path, help="Prebuilt repository index JSON for context retrieval")
     parser.add_argument("--skills-dir", type=Path, default=None)
     parser.add_argument("--symbols", action="store_true")
@@ -113,6 +115,16 @@ def main() -> int:
     except (VerifiedRunError, ValueError) as exc:
         raise SystemExit(f"error: {exc}") from exc
     result.write(args.output)
+    if args.trajectory is not None:
+        store = TrajectoryStore(args.trajectory)
+        existing = {record.record_id for record in store.records()}
+        model = os.environ.get("AGI_MODEL_NAME", "").strip() or "unknown"
+        for record in records_from_verified_result(
+            result, task_id="verified-task", provider=args.provider, model=model
+        ):
+            if record.record_id not in existing:
+                store.add(record)
+                existing.add(record.record_id)
     print(
         f"status={result.status} attempts={len(result.attempts)} "
         f"restored={result.restored} report={args.output}"

@@ -97,6 +97,7 @@
 - Integrated internal import edges into `ContextAssembler` and CLI context/run via `--imports`.
 - Added deterministic repository overview analysis and CLI `overview`.
 - Added extended `find_imports` tool for import edges and cycles.
+- Added verified-result trajectory recording and `run_verified_task.py --trajectory`.
 
 ## 0.1.0-dev0
 

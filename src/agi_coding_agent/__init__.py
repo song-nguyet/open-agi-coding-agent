@@ -118,6 +118,7 @@ from .trajectory import (
     create_record,
     mine_failures,
     records_from_execution_report,
+    records_from_verified_result,
 )
 from .verified_runner import (
     AttemptRecord,
@@ -268,6 +269,7 @@ __all__ = [
     "promote_skill",
     "promotion_fingerprint",
     "records_from_execution_report",
+    "records_from_verified_result",
     "render_comparison",
     "resolve_pricing",
     "submit_approved_draft",

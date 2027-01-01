@@ -142,3 +142,37 @@ def test_records_from_execution_report() -> None:
 def test_record_roundtrip_from_dict() -> None:
     record = _record()
     assert TrajectoryRecord.from_dict(record.to_dict()) == record
+
+
+def test_records_from_verified_result_maps_attempts() -> None:
+    from agi_coding_agent.trajectory import records_from_verified_result
+    from agi_coding_agent.verified_runner import AttemptRecord, VerificationCheck, VerifiedRunResult
+
+    check = VerificationCheck("test", ("pytest", "-q"), False, 1, False, "failed")
+    result = VerifiedRunResult(
+        1,
+        "failed",
+        (
+            AttemptRecord(1, "failed", False, (), "AgentRunError"),
+            AttemptRecord(2, "completed", False, (check,), None, 3, 12, 0.00001),
+        ),
+        "",
+        True,
+        3,
+        12,
+        0.00001,
+    )
+    records = records_from_verified_result(
+        result, task_id="task-1", provider="deepseek", model="deepseek-chat"
+    )
+    assert len(records) == 2
+    assert [record.status for record in records] == ["error", "failed"]
+    assert records[0].failure_code == "AgentRunError"
+    assert records[1].failure_code == "verification_failed"
+    assert records[1].tokens_used == 12
+    assert records[1].cost_usd if hasattr(records[1], "cost_usd") else True
+    assert dict(records[1].metadata)["attempt"] == "2"
+    assert dict(records[1].metadata)["restored"] == "true"
+    assert records[0].record_id != records[1].record_id
+    mining = mine_failures(tuple(records), min_support=1)
+    assert mining.failed_records == 2

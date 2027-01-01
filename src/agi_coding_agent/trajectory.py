@@ -352,6 +352,46 @@ def records_from_execution_report(
     return tuple(records)
 
 
+def records_from_verified_result(
+    result: Any,
+    *,
+    task_id: str,
+    provider: str,
+    model: str,
+) -> tuple[TrajectoryRecord, ...]:
+    """Convert a verified-run result into redacted per-attempt trajectory records."""
+    records: list[TrajectoryRecord] = []
+    for attempt in result.attempts:
+        if attempt.verification_passed:
+            status: Status = "passed"
+            failure_code = None
+        elif attempt.error is not None:
+            status = "error"
+            failure_code = attempt.error
+        else:
+            status = "failed"
+            failure_code = "verification_failed"
+        metadata = {
+            "attempt": str(attempt.attempt),
+            "checks": str(len(attempt.checks)),
+            "restored": "true" if result.restored else "false",
+            "cost_usd": f"{attempt.cost_usd:.6f}",
+        }
+        records.append(
+            create_record(
+                task_id=task_id,
+                provider=provider,
+                model=model,
+                status=status,
+                failure_code=failure_code,
+                steps=attempt.steps,
+                tokens_used=attempt.tokens_used,
+                metadata=metadata,
+            )
+        )
+    return tuple(records)
+
+
 @dataclass(frozen=True)
 class FailureCluster:
     failure_key: str
