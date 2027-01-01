@@ -48,10 +48,14 @@ class WorkspaceTools:
             handle.write(content)
         os.replace(temporary, path)
 
-    def search_files(self, needle: str, max_hits: int = 50) -> tuple[SearchHit, ...]:
+    def search_files(
+        self, needle: str, max_hits: int = 50, path_prefix: str | None = None
+    ) -> tuple[SearchHit, ...]:
         if not needle or max_hits < 1:
             raise ValueError("needle and max_hits must be positive")
-        return RepositoryReader(self.workspace, self.policy).search(needle, max_hits=max_hits)
+        return RepositoryReader(self.workspace, self.policy).search(
+            needle, max_hits=max_hits, path_prefix=path_prefix
+        )
 
     def delete_file(self, relative_path: str) -> None:
         self.policy.require_write()

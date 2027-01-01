@@ -68,8 +68,10 @@ class SandboxedWorkspaceTools:
     def write_file(self, relative_path: str, content: str) -> None:
         self._files.write_file(relative_path, content)
 
-    def search_files(self, needle: str, max_hits: int = 50) -> tuple[SearchHit, ...]:
-        return self._files.search_files(needle, max_hits=max_hits)
+    def search_files(
+        self, needle: str, max_hits: int = 50, path_prefix: str | None = None
+    ) -> tuple[SearchHit, ...]:
+        return self._files.search_files(needle, max_hits=max_hits, path_prefix=path_prefix)
 
     def replace_in_file(self, relative_path: str, old_text: str, new_text: str) -> None:
         self._files.replace_in_file(relative_path, old_text, new_text)

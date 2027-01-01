@@ -70,9 +70,19 @@ class RepositoryReader:
             files.append(relative_text)
         return tuple(files)
 
-    def search(self, needle: str, max_hits: int = 100, max_bytes: int = 1_000_000) -> tuple[SearchHit, ...]:
+    def search(
+        self,
+        needle: str,
+        max_hits: int = 100,
+        max_bytes: int = 1_000_000,
+        path_prefix: str | None = None,
+    ) -> tuple[SearchHit, ...]:
         if not needle or max_hits < 1 or max_bytes < 1:
             raise ValueError("needle and search limits must be positive")
+        if path_prefix is not None and (
+            not isinstance(path_prefix, str) or "\x00" in path_prefix
+        ):
+            raise ValueError("path_prefix must be a valid string")
         hits: list[SearchHit] = []
         consumed = 0
         for path in sorted(self.workspace.rglob("*")):
@@ -85,6 +95,8 @@ class RepositoryReader:
                 fnmatch.fnmatch(relative, denied)
                 for denied in self.policy.denied_paths
             ):
+                continue
+            if path_prefix is not None and not relative.startswith(path_prefix):
                 continue
             try:
                 text = path.read_text(encoding="utf-8")

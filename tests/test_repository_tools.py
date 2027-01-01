@@ -168,3 +168,23 @@ def test_search_and_list_respect_denied_paths(workspace: Path) -> None:
     assert "secret.txt" not in search.output
     listing = tools.invoke(ToolCall("2", "list_files", {}), policy)
     assert listing.ok and listing.output == "allowed.txt"
+
+
+def test_search_files_supports_path_prefix(workspace: Path) -> None:
+    (workspace / "src").mkdir()
+    (workspace / "other").mkdir()
+    (workspace / "src" / "a.py").write_text("needle = 1\n", encoding="utf-8")
+    (workspace / "other" / "b.py").write_text("needle = 2\n", encoding="utf-8")
+    policy = Policy()
+    tools = workspace_registry(WorkspaceTools(workspace, policy))
+    result = tools.invoke(
+        ToolCall("s1", "search_files", {"needle": "needle", "path_prefix": "src/"}),
+        policy,
+    )
+    assert result.ok is True
+    assert "src/a.py:1" in result.output
+    assert "other/b.py" not in result.output
+    invalid = tools.invoke(
+        ToolCall("s2", "search_files", {"needle": "needle", "path_prefix": 1}), policy
+    )
+    assert invalid.ok is False

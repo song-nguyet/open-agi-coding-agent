@@ -44,7 +44,9 @@ class WorkspaceToolset(Protocol):
     def write_file(self, relative_path: str, content: str) -> None:
         ...
 
-    def search_files(self, needle: str, max_hits: int = 50) -> tuple[SearchHit, ...]:
+    def search_files(
+        self, needle: str, max_hits: int = 50, path_prefix: str | None = None
+    ) -> tuple[SearchHit, ...]:
         ...
 
     def replace_in_file(self, relative_path: str, old_text: str, new_text: str) -> None:
@@ -112,6 +114,7 @@ def workspace_registry(tools: WorkspaceToolset, *, extended: bool = False) -> To
                 {
                     "needle": {"type": "string"},
                     "max_hits": {"type": "integer", "minimum": 1, "maximum": 200},
+                    "path_prefix": {"type": "string"},
                 },
                 ["needle"],
             ),
@@ -328,7 +331,10 @@ def _search(tools: WorkspaceToolset, args: dict[str, Any]) -> str:
     max_hits = args.get("max_hits", 50)
     if isinstance(max_hits, bool) or not isinstance(max_hits, int) or not 1 <= max_hits <= 200:
         raise ToolArgumentError("max_hits must be an integer between 1 and 200")
-    hits = tools.search_files(needle, max_hits=max_hits)
+    path_prefix = args.get("path_prefix")
+    if path_prefix is not None and not isinstance(path_prefix, str):
+        raise ToolArgumentError("path_prefix must be a string")
+    hits = tools.search_files(needle, max_hits=max_hits, path_prefix=path_prefix)
     if not hits:
         return "no matches"
     return "\n".join(f"{hit.path}:{hit.line}: {hit.text}" for hit in hits)[:MAX_SEARCH_OUTPUT_CHARS]

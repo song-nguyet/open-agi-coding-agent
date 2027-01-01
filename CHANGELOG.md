@@ -133,6 +133,7 @@
 - Added `ProviderRoleRunner(metrics_callback=...)` and per-role cost metrics in `run_roles.py`.
 - Added `--deny-path` policy support to workflow and eval scripts.
 - Added cumulative cost caps to `ProviderRoleRunner` and `run_roles.py --max-total-cost-usd`.
+- Added optional `path_prefix` filtering to repository search / `search_files`.
 
 ## 0.1.0-dev0
 
