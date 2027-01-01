@@ -93,3 +93,32 @@ def test_run_roles_script_includes_workspace_context(tmp_path: Path, monkeypatch
     assert run_roles.main() == 0
     capsys.readouterr()
     assert "def helper_add(a: int, b: int) -> int" in provider.prompts[0]
+
+
+def test_run_roles_script_writes_trace(tmp_path: Path, monkeypatch, capsys) -> None:
+    from scripts import run_roles
+
+    provider = EchoProvider()
+    monkeypatch.setattr(run_roles, "create_provider_from_env", lambda *a, **k: provider)
+    output = tmp_path / "roles.json"
+    trace = tmp_path / "roles-trace.jsonl"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_roles.py",
+            "Fix bug",
+            "--roles",
+            "architect,coder",
+            "--trace",
+            str(trace),
+            "--output",
+            str(output),
+        ],
+    )
+    assert run_roles.main() == 0
+    capsys.readouterr()
+    lines = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines() if line]
+    event_types = [line["event_type"] for line in lines]
+    assert event_types.count("provider.completed") == 2
+    assert event_types.count("task.completed") == 2

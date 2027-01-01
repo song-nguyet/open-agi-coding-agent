@@ -17,6 +17,7 @@ from agi_coding_agent.roles import ProviderRoleRunner
 from agi_coding_agent.runtime import resolve_pricing
 from agi_coding_agent.skills import SkillCatalog
 from agi_coding_agent.symbols import SymbolIndex
+from agi_coding_agent.tracing import JsonlTraceSink
 
 
 def _payload(result) -> dict[str, object]:
@@ -57,6 +58,7 @@ def main() -> int:
     parser.add_argument("--imports", action="store_true")
     parser.add_argument("--scan-injection", action="store_true")
     parser.add_argument("--scan-secrets", action="store_true")
+    parser.add_argument("--trace", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=Path("build/roles-result.json"))
     args = parser.parse_args()
     roles = tuple(part.strip() for part in args.roles.split(",") if part.strip())
@@ -75,6 +77,7 @@ def main() -> int:
             timeout_seconds=args.timeout_seconds,
             pricing=pricing,
             max_cost_usd=max_cost_usd,
+            sink=JsonlTraceSink(args.trace) if args.trace is not None else None,
         )
         memory_store = MemoryStore(args.memory_file) if args.memory_file is not None else None
         skill_catalog = SkillCatalog(args.skills_dir) if args.skills_dir is not None else None
