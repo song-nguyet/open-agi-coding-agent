@@ -669,6 +669,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if python_ok and workspace_ok and provider_ok else 1
         if args.command == "validate-suite":
             tasks = load_execution_tasks(args.directory)
+            if not tasks:
+                raise ValueError("execution suite is empty")
             payload = {
                 "task_count": len(tasks),
                 "task_ids": [task.task_id for task in tasks],
