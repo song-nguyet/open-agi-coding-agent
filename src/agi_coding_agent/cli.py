@@ -166,6 +166,8 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--checkpoint-id", required=True)
         if action == "patch":
             sub.add_argument("--max-chars", type=int, default=20_000)
+        if action == "restore":
+            sub.add_argument("--dry-run", action="store_true")
         if action in {"create", "diff", "patch", "list"}:
             sub.add_argument("--json", action="store_true")
     overview = subparsers.add_parser("overview", help="Summarize repository structure and safety signals")
@@ -749,6 +751,13 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 else:
                     print(patch_text, end="" if patch_text.endswith("\n") else "\n")
+                return 0
+            if args.dry_run:
+                changes = cp.diff(args.checkpoint_id)
+                if not changes:
+                    print("no changes")
+                for status, path in changes:
+                    print(f"{status} {path}")
                 return 0
             cp.restore(args.checkpoint_id)
             print(f"restored {args.checkpoint_id}")

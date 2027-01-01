@@ -127,6 +127,7 @@
 - Added runtime event sink streaming, `ProviderRoleRunner(sink=...)`, and `run_roles.py --trace`.
 - Added optional glob filtering to `list_files` / repository reader.
 - Added single-vs-multi role comparison (`--compare-single`, `--acceptance`) to `run_roles.py`.
+- Added `checkpoint restore --dry-run` preview.
 
 ## 0.1.0-dev0
 

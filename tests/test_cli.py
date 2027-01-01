@@ -1174,3 +1174,32 @@ def test_cli_trajectory_summary(tmp_path, capsys) -> None:
     bad.write_text("not json\n", encoding="utf-8")
     assert main(["trajectory", str(bad)]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_checkpoint_restore_dry_run_previews_changes(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.txt").write_text("one\n", encoding="utf-8")
+    store = tmp_path / "cp"
+    assert main(["checkpoint", "create", "--workspace", str(workspace), "--store", str(store), "--json"]) == 0
+    cp_id = json.loads(capsys.readouterr().out)["checkpoint_id"]
+    (workspace / "a.txt").write_text("two\n", encoding="utf-8")
+    assert (
+        main(
+            [
+                "checkpoint",
+                "restore",
+                "--workspace",
+                str(workspace),
+                "--store",
+                str(store),
+                "--checkpoint-id",
+                cp_id,
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    output = capsys.readouterr().out
+    assert "modified a.txt" in output
+    assert (workspace / "a.txt").read_text(encoding="utf-8") == "two\n"
