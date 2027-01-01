@@ -159,6 +159,7 @@
 - Validated sandbox memory/cpu configuration values.
 - Reject empty execution suites in CLI `validate-suite`.
 - Added baseline report comparison and regression gating to `run_execution_eval.py`.
+- Added `--output` file support to CLI `context`.
 
 ## 0.1.0-dev0
 

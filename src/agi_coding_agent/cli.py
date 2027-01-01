@@ -134,6 +134,7 @@ def build_parser() -> argparse.ArgumentParser:
     context.add_argument("--scan-secrets", action="store_true", help="Scan assembled context and workspace files for secret tokens")
     context.add_argument("--deny-path", action="append", default=[], help="Relative workspace path pattern to exclude")
     context.add_argument("--max-chars", type=int, default=4000)
+    context.add_argument("--output", type=Path, default=None, help="Write rendered context to a file")
     context.add_argument("--json", action="store_true", help="Emit structured JSON")
     skills = subparsers.add_parser("skills", help="List validated skill manifests from a catalog directory")
     skills.add_argument("directory", type=Path)
@@ -466,10 +467,16 @@ def main(argv: list[str] | None = None) -> int:
                 scan_for_secrets=args.scan_secrets,
                 denied_paths=denied_patterns,
             ).build(args.prompt, Path(workspace))
-            if args.json:
-                print(json.dumps(packet.to_dict(), indent=2, sort_keys=True))
+            rendered = (
+                json.dumps(packet.to_dict(), indent=2, sort_keys=True)
+                if args.json
+                else packet.text
+            )
+            if args.output is not None:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(rendered + "\n", encoding="utf-8")
             else:
-                print(packet.text)
+                print(rendered)
             return 0
         if args.command == "overview":
             denied_patterns = tuple(raw.strip() for raw in args.deny_path)

@@ -1270,3 +1270,28 @@ def test_cli_validate_suite_rejects_empty_suite(tmp_path, capsys) -> None:
     empty.mkdir()
     assert main(["validate-suite", str(empty)]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_cli_context_can_write_output_file(tmp_path, capsys) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.py").write_text("def helper(x):\n    return x\n", encoding="utf-8")
+    out = tmp_path / "context.json"
+    assert (
+        main(
+            [
+                "context",
+                "helper",
+                "--workspace",
+                str(workspace),
+                "--symbols",
+                "--json",
+                "--output",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    assert capsys.readouterr().out == ""
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert "helper" in payload["text"]
