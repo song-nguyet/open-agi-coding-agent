@@ -111,6 +111,26 @@ class MemoryStore:
             if item.approved and (item.expires_at is None or _parse_time(item.expires_at) > current)
         )
 
+    def prune_expired(self, now: datetime | None = None) -> int:
+        current = now or datetime.now(UTC)
+        with self._lock:
+            records = list(self._read_all())
+            kept = [
+                item
+                for item in records
+                if item.expires_at is None or _parse_time(item.expires_at) > current
+            ]
+            removed = len(records) - len(kept)
+            if removed == 0:
+                return 0
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.path.parent, delete=False) as handle:
+                temporary = Path(handle.name)
+                for item in kept:
+                    handle.write(json.dumps(asdict(item), sort_keys=True) + "\n")
+            os.replace(temporary, self.path)
+            return removed
+
     def delete(self, record_id: str) -> bool:
         with self._lock:
             records = [item for item in self._read_all() if item.record_id != record_id]

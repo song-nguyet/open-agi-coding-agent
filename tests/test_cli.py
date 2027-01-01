@@ -1115,3 +1115,40 @@ def test_memory_store_search_and_cli(tmp_path, capsys) -> None:
     assert payload[0]["record_id"] == first.record_id
     assert main(["memory", "search", "--memory-file", str(memory_file), "--query", "pytest"]) == 0
     assert "pytest" in capsys.readouterr().out
+
+
+def test_memory_prune_expired_records(tmp_path, capsys) -> None:
+    from agi_coding_agent.memory import MemoryRecord, MemoryStore
+
+    memory_file = tmp_path / "memory.jsonl"
+    store = MemoryStore(memory_file)
+    store.add(
+        MemoryRecord(
+            "expired",
+            "old hint",
+            "src",
+            0.5,
+            "2026-01-01T00:00:00+00:00",
+            "2026-01-02T00:00:00+00:00",
+            approved=True,
+        )
+    )
+    store.add(
+        MemoryRecord(
+            "future",
+            "valid hint",
+            "src",
+            0.5,
+            "2026-01-01T00:00:00+00:00",
+            "2999-01-01T00:00:00+00:00",
+            approved=True,
+        )
+    )
+    assert store.prune_expired() == 1
+    assert [record.record_id for record in store.approved()] == ["future"]
+    assert (
+        main(["memory", "prune", "--memory-file", str(memory_file), "--json"]) == 0
+    )
+    assert json.loads(capsys.readouterr().out) == {"pruned": 0}
+    assert main(["memory", "prune", "--memory-file", str(memory_file)]) == 0
+    assert "pruned 0" in capsys.readouterr().out
