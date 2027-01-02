@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -58,7 +59,10 @@ class BestOfNResult:
 
 
 class BestOfNRunner:
-    """Try independent verified samples and keep the first passing workspace."""
+    """Keep the first passing sample, checking reported spend between samples.
+
+    A sample already in flight can take the total above the stopping threshold.
+    """
 
     def __init__(
         self,
@@ -87,6 +91,15 @@ class BestOfNRunner:
         commands = tuple(verify_commands)
         if not commands:
             raise BestOfNError("verify_commands must not be empty")
+        if max_total_cost_usd is not None:
+            if pricing is None:
+                raise BestOfNError("pricing is required when max_total_cost_usd is configured")
+            if (
+                isinstance(max_total_cost_usd, bool)
+                or not math.isfinite(max_total_cost_usd)
+                or max_total_cost_usd <= 0
+            ):
+                raise BestOfNError("max_total_cost_usd must be a positive finite number")
         try:
             self._runner = VerifiedCodingRunner(
                 workspace=workspace,
@@ -105,21 +118,25 @@ class BestOfNRunner:
                 trace_path=trace_path,
                 pricing=pricing,
                 max_cost_usd=max_cost_usd,
-                max_total_cost_usd=max_total_cost_usd,
                 max_context_chars=max_context_chars,
                 extended_tools=extended_tools,
             )
         except VerifiedRunError as exc:
             raise BestOfNError(str(exc)) from exc
         self.samples = samples
+        self.max_total_cost_usd = max_total_cost_usd
 
     def run(self, prompt: str) -> BestOfNResult:
         if not prompt.strip():
             raise BestOfNError("prompt must not be empty")
         outcomes: list[SampleOutcome] = []
+        spent = 0.0
         for index in range(1, self.samples + 1):
+            if self.max_total_cost_usd is not None and spent >= self.max_total_cost_usd:
+                break
             sample_prompt = f"{prompt}\n\nIndependent sample {index} of {self.samples}."
             result = self._runner.run(sample_prompt)
+            spent += result.cost_usd
             attempt = result.attempts[-1] if result.attempts else None
             passed = result.status == "passed"
             outcomes.append(
@@ -143,7 +160,7 @@ class BestOfNRunner:
                     False,
                     sum(item.steps for item in outcomes),
                     sum(item.tokens_used for item in outcomes),
-                    sum(item.cost_usd for item in outcomes),
+                    spent,
                 )
         return BestOfNResult(
             1,
@@ -154,5 +171,5 @@ class BestOfNRunner:
             True,
             sum(item.steps for item in outcomes),
             sum(item.tokens_used for item in outcomes),
-            sum(item.cost_usd for item in outcomes),
+            spent,
         )

@@ -98,10 +98,12 @@ class SandboxedWorkspaceTools:
         self.policy.require_shell()
         if not argv or any(not part or "\x00" in part or "\n" in part for part in argv):
             raise ValueError("argv must contain non-empty strings")
-        if timeout_seconds <= 0:
-            raise ValueError("timeout_seconds must be positive")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive and finite")
         if "/" in argv[0] or argv[0] not in self.policy.allowed_commands:
             raise PolicyViolation("command is not in the approved allowlist")
+        if isinstance(self.sandbox, DockerSandbox):
+            return self.sandbox.run(argv, timeout_seconds=timeout_seconds)
         return self.sandbox.run(argv)
 
 
@@ -150,7 +152,14 @@ class DockerSandbox:
             *argv,
         ]
 
-    def run(self, argv: list[str]) -> SandboxResult:
+    def run(
+        self, argv: list[str], *, timeout_seconds: float | None = None
+    ) -> SandboxResult:
+        timeout = self.config.timeout_seconds
+        if timeout_seconds is not None:
+            if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+                raise ValueError("timeout_seconds must be positive and finite")
+            timeout = min(timeout, timeout_seconds)
         command = self.build_command(argv)
         process = subprocess.Popen(
             command,
@@ -161,7 +170,7 @@ class DockerSandbox:
         assert process.stdout is not None
         timed_out = False
         try:
-            output, _ = process.communicate(timeout=self.config.timeout_seconds)
+            output, _ = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
             timed_out = True
             os.killpg(process.pid, signal.SIGKILL)

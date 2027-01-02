@@ -8,6 +8,7 @@ from agi_coding_agent.best_of_n import BestOfNError, BestOfNResult, BestOfNRunne
 from agi_coding_agent.policy import Policy, PolicyViolation
 from agi_coding_agent.provider import ProviderResponse
 from agi_coding_agent.registry import ToolCall
+from agi_coding_agent.runtime import Pricing
 from agi_coding_agent.sandbox import SandboxResult
 from agi_coding_agent.verified_runner import VerifyCommand
 
@@ -186,3 +187,37 @@ def test_best_of_n_reports_aggregate_metrics(tmp_path: Path) -> None:
     payload = result.to_dict()
     assert payload["tokens_used"] == 4
     assert payload["samples"][1]["steps"] == 2
+
+
+@pytest.mark.parametrize(("budget", "expected_samples"), [(1.0, 1), (1.5, 2)])
+def test_best_of_n_stops_starting_samples_at_cumulative_budget(
+    tmp_path: Path, budget: float, expected_samples: int
+) -> None:
+    class PricedProvider:
+        calls = 0
+
+        def complete(self, task, context):
+            self.calls += 1
+            return ProviderResponse("done", tokens_used=2, input_tokens=1, output_tokens=1)
+
+    ws = _setup(tmp_path)
+    provider = PricedProvider()
+    runner = BestOfNRunner(
+        workspace=ws,
+        provider=provider,
+        policy=_policy(),
+        checkpoints_dir=tmp_path / "cp",
+        verify_commands=_verify(),
+        samples=3,
+        sandbox_factory=LocalSandbox,
+        pricing=Pricing(500_000, 500_000),
+        max_total_cost_usd=budget,
+    )
+    for _ in range(2):
+        result = runner.run("Fix calc")
+        assert result.status == "failed"
+        assert result.restored
+        assert result.total_samples == 3
+        assert len(result.samples) == expected_samples
+        assert result.cost_usd == expected_samples
+    assert provider.calls == 2 * expected_samples

@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from agi_coding_agent.sandbox import DockerSandbox, SandboxConfig
+from agi_coding_agent.policy import Policy
+from agi_coding_agent.sandbox import DockerSandbox, SandboxConfig, SandboxedWorkspaceTools
 
 
 def test_docker_sandbox_command_is_locked_down(workspace: Path) -> None:
@@ -65,3 +66,26 @@ def test_sandbox_config_validates_memory_and_cpus() -> None:
 def test_sandbox_config_rejects_non_finite_timeout() -> None:
     with pytest.raises(ValueError):
         SandboxConfig(timeout_seconds=float("nan"))
+
+
+@pytest.mark.parametrize(("requested", "expected"), [(2.0, 2.0), (120.0, 60.0)])
+def test_docker_shell_honors_timeout_without_exceeding_sandbox_limit(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch, requested: float, expected: float
+) -> None:
+    observed: list[float] = []
+
+    class Process:
+        stdout = object()
+        returncode = 0
+
+        def communicate(self, *, timeout: float) -> tuple[bytes, None]:
+            observed.append(timeout)
+            return b"ok", None
+
+    monkeypatch.setattr("agi_coding_agent.sandbox.subprocess.Popen", lambda *a, **kw: Process())
+    policy = Policy(allow_shell=True, allowed_commands=("python",))
+    sandbox = DockerSandbox(workspace)
+    tools = SandboxedWorkspaceTools(workspace, policy, sandbox)
+    assert tools.run_shell(["python", "--version"], timeout_seconds=requested).output == "ok"
+    sandbox.run(["python", "--version"])
+    assert observed == [expected, 60.0]
